@@ -1,3 +1,5 @@
+mod printer;
+
 use std::fmt;
 
 use ra_ap_syntax::{Edition, SourceFile};
