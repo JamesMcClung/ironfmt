@@ -5,6 +5,7 @@ mod blocks;
 mod chains;
 mod items;
 mod lists;
+mod matches;
 mod ops;
 mod trivia;
 mod verbatim;
@@ -27,10 +28,15 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::CLOSURE_EXPR
         | SyntaxKind::IF_EXPR
         | SyntaxKind::WHILE_EXPR
-        | SyntaxKind::LET_EXPR => spaced(p, n, &[]),
+        | SyntaxKind::LET_EXPR
+        | SyntaxKind::MATCH_EXPR
+        | SyntaxKind::MATCH_GUARD => spaced(p, n, &[]),
         SyntaxKind::ARG_LIST | SyntaxKind::PARAM_LIST => lists::comma_list(p, n),
         kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::BIN_EXPR => ops::binary(p, n),
+        SyntaxKind::MATCH_ARM_LIST => blocks::stmt_list(p, n),
+        SyntaxKind::MATCH_ARM => matches::arm(p, n),
+        SyntaxKind::OR_PAT => ops::or_pat(p, n),
         SyntaxKind::STMT_LIST => blocks::stmt_list(p, n),
         SyntaxKind::LET_STMT => blocks::let_stmt(p, n),
         SyntaxKind::EXPR_STMT => blocks::expr_stmt(p, n),

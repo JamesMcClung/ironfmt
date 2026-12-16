@@ -15,12 +15,27 @@ pub(crate) fn binary(p: &mut Printer, n: &SyntaxNode) {
     let Some(level) = precedence(n) else {
         return spaced(p, n, &[]);
     };
-    let explode = explodes(n);
+    print_group(p, group_elements(n, level), explodes(n));
+}
+
+/// Or-patterns (`A | B | C`) follow the same rule: a line break anywhere
+/// between alternatives puts every `|` on its own line.
+pub(crate) fn or_pat(p: &mut Printer, n: &SyntaxNode) {
+    let explode = n
+        .children_with_tokens()
+        .any(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
+    print_group(p, n.children_with_tokens().collect(), explode);
+}
+
+/// Print operands separated by operators: joined with single spaces, or
+/// exploded with each operator starting a line one level in from the line
+/// the first operand starts on.
+fn print_group(p: &mut Printer, elements: Vec<SyntaxElement>, explode: bool) {
     let start_line = p.line_indent();
     let mut open = None;
     let mut first_operand = true;
     let mut in_operator = false;
-    for el in group_elements(n, level) {
+    for el in elements {
         match &el {
             NodeOrToken::Node(operand) => {
                 if !first_operand {
@@ -38,6 +53,11 @@ pub(crate) fn binary(p: &mut Printer, n: &SyntaxNode) {
             NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
                 SyntaxKind::COMMENT => trivia::comment(p, t),
+                // A leading operator (`| A | B`).
+                _ if first_operand => {
+                    p.token(t.text());
+                    p.space();
+                }
                 _ => {
                     if !in_operator {
                         if explode {
