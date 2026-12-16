@@ -27,7 +27,10 @@ fn line_indent(tok: Option<SyntaxToken>) -> usize {
     while let Some(t) = cur {
         let prev = t.prev_token();
         if let Some((_, after)) = t.text().rsplit_once('\n') {
-            return if t.kind() == SyntaxKind::WHITESPACE { width(after) } else { 0 };
+            // The line may start inside a multi-line string or comment; measure
+            // its leading whitespace the same way `Printer::line_indent` does.
+            let leading = after.len() - after.trim_start_matches([' ', '\t']).len();
+            return width(&after[..leading]);
         }
         if prev.is_none() && t.kind() == SyntaxKind::WHITESPACE {
             // Whitespace at the very start of the file indents the first line.
