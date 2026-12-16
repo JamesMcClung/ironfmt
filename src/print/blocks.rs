@@ -16,6 +16,7 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
         return;
     }
     let mut first = true;
+    let mut open = None;
     for el in n.children_with_tokens() {
         match &el {
             NodeOrToken::Node(child) => {
@@ -30,13 +31,9 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
                 }
                 SyntaxKind::L_CURLY => {
                     p.token("{");
-                    p.indent();
+                    open = Some(p.open(p.line_indent()));
                 }
-                SyntaxKind::R_CURLY => {
-                    p.dedent();
-                    p.newline();
-                    p.token("}");
-                }
+                SyntaxKind::R_CURLY => p.close(open.take().expect("{ before }"), Some("}")),
                 // An empty statement (lone `;`).
                 _ => {
                     line_before(p, &el, &mut first);

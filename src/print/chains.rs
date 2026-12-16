@@ -55,13 +55,14 @@ pub(crate) fn chain(p: &mut Printer, n: &SyntaxNode) {
     if leading {
         p.newline();
     }
+    // Continuation lines indent from the line the chain starts on.
+    let start_line = p.line_indent();
     node(p, &root);
 
-    let mut indented = false;
+    let mut open = None;
     let mut break_line = |p: &mut Printer| {
-        if !indented {
-            p.indent();
-            indented = true;
+        if open.is_none() {
+            open = Some(p.open(start_line));
         }
         p.newline();
     };
@@ -93,8 +94,8 @@ pub(crate) fn chain(p: &mut Printer, n: &SyntaxNode) {
             }
         }
     }
-    if indented {
-        p.dedent();
+    if let Some(o) = open {
+        p.close(o, None);
     }
 }
 
