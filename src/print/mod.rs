@@ -66,7 +66,9 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             NodeOrToken::Node(child) => node(p, child),
             NodeOrToken::Token(t) => p.token(t.text()),
         }
-        if matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) {
+        // Attributes on items/statements get their own line; on a closure
+        // (an expression, often inside an argument list) they stay inline.
+        if matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) && n.kind() != SyntaxKind::CLOSURE_EXPR {
             p.newline();
         }
     }

@@ -1,4 +1,3 @@
 fn f() {
-    a.map(#[allow(x)]
-    |x| x);
+    a.map(#[allow(x)] |x| x);
 }
