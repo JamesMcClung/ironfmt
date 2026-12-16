@@ -1,0 +1,62 @@
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+
+fn iron(args: &[&Path]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_iron")).args(args).output().unwrap()
+}
+
+#[test]
+fn no_args_exits_2() {
+    assert_eq!(iron(&[]).status.code(), Some(2));
+}
+
+#[test]
+fn formats_files_recursively_and_skips_target() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    for sub in ["sub", "target", ".git"] {
+        fs::create_dir(d.join(sub)).unwrap();
+    }
+    fs::write(d.join("a.rs"), "fn a() {}\n").unwrap();
+    fs::write(d.join("sub/b.rs"), "fn b() {}\n").unwrap();
+    fs::write(d.join("notes.txt"), "fn f( {").unwrap();
+    // Unparseable files in skipped dirs must not cause errors.
+    fs::write(d.join("target/bad.rs"), "fn f( {").unwrap();
+    fs::write(d.join(".git/bad.rs"), "fn f( {").unwrap();
+    let out = iron(&[d]);
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn walk_reaches_nested_files() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("sub")).unwrap();
+    fs::write(dir.path().join("sub/bad.rs"), "fn f( {").unwrap();
+    let out = iron(&[dir.path()]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("bad.rs:1:6:"));
+}
+
+#[test]
+fn parse_error_leaves_file_untouched_and_continues() {
+    let dir = tempfile::tempdir().unwrap();
+    let bad = dir.path().join("bad.rs");
+    let good = dir.path().join("good.rs");
+    fs::write(&bad, "fn f( {").unwrap();
+    fs::write(&good, "fn g() {}\n").unwrap();
+    let out = iron(&[&bad, &good]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(fs::read(&bad).unwrap(), b"fn f( {");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("bad.rs:1:6:"));
+}
+
+#[test]
+fn non_utf8_file_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let f = dir.path().join("x.rs");
+    fs::write(&f, [0xff, 0xfe]).unwrap();
+    let out = iron(&[&f]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(fs::read(&f).unwrap(), [0xff, 0xfe]);
+}
