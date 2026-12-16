@@ -31,14 +31,16 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
 }
 
 /// Kinds where the author's line break before them is kept (e.g. `else` of a
-/// let-else after a multi-line initializer).
-const KEEP_BREAK_BEFORE: &[SyntaxKind] = &[SyntaxKind::LET_ELSE];
+/// let-else after a multi-line initializer, rustfmt's `where` on its own
+/// line). A break after a `where` clause (before the body) is kept too.
+const KEEP_BREAK_BEFORE: &[SyntaxKind] = &[SyntaxKind::LET_ELSE, SyntaxKind::WHERE_CLAUSE];
 
 /// Print children separated by single spaces, except before the kinds in
 /// `tight`. Attributes and doc comments go on their own lines; comments stay
 /// where the author put them.
 fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
     let mut first = true;
+    let mut prev = None;
     for el in n.children_with_tokens() {
         let kind = el.kind();
         match &el {
@@ -49,12 +51,14 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             }
             _ => {}
         }
-        if !first && KEEP_BREAK_BEFORE.contains(&kind) && trivia::newlines_before(&el) > 0 {
+        let keep_break = KEEP_BREAK_BEFORE.contains(&kind) || prev == Some(SyntaxKind::WHERE_CLAUSE);
+        if !first && keep_break && trivia::newlines_before(&el) > 0 {
             p.newline();
         } else if !first && !tight.contains(&kind) {
             p.space();
         }
         first = false;
+        prev = Some(kind);
         match &el {
             NodeOrToken::Node(child) => node(p, child),
             NodeOrToken::Token(t) => p.token(t.text()),
