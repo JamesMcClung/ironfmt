@@ -52,3 +52,7 @@ README.md for the tenets.
 - Method chains (`print/chains.rs`): breaks before `.` are the author's,
   never added; the first kept break indents the rest of the chain one level.
   A break before a statement's `;` is kept, with `;` at statement indent.
+- Closures: a braced body written on one line with a single expression stays
+  `{ x }` (braces are never removed); otherwise it's a normal block.
+- Blocks, exploded lists and broken chains indent from the line they open on
+  (`Printer::open`/`close`), not from a tracked indent level.
