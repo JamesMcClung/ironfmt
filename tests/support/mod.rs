@@ -56,6 +56,8 @@ pub fn diff(expected: &str, actual: &str) -> String {
 }
 
 pub fn check_invariants(input: &str, output: &str) -> Result<(), String> {
+    // Like rustc, `format` reads CRLF as LF; compare against that reading.
+    let input = &input.replace("\r\n", "\n");
     let (a, b) = (token_stream(input), token_stream(output));
     if a != b {
         let show = |v: &[(SyntaxKind, String)]| v.iter().map(|(_, s)| s.as_str()).collect::<Vec<_>>().join("\n") + "\n";

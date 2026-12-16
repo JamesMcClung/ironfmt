@@ -14,6 +14,11 @@ fn token_stream_ignores_newline_inside_shebang() {
 }
 
 #[test]
+fn invariants_treat_crlf_input_as_lf() {
+    assert_eq!(support::check_invariants("/// c\r\nfn f() {}\r\n", "/// c\nfn f() {}\n"), Ok(()));
+}
+
+#[test]
 fn comments_ignore_reindentation() {
     assert_eq!(
         support::comments("/* a\n    b */ fn f() {}"),
