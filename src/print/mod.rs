@@ -21,7 +21,7 @@ pub(crate) fn print_file(file: &SourceFile) -> String {
 pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
     match n.kind() {
         SyntaxKind::FN => items::fn_(p, n),
-        SyntaxKind::BLOCK_EXPR | SyntaxKind::RET_TYPE => spaced(p, n, &[]),
+        SyntaxKind::BLOCK_EXPR | SyntaxKind::RET_TYPE | SyntaxKind::CLOSURE_EXPR => spaced(p, n, &[]),
         SyntaxKind::ARG_LIST | SyntaxKind::PARAM_LIST => lists::comma_list(p, n),
         kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::STMT_LIST => blocks::stmt_list(p, n),
