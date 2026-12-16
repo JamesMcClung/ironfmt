@@ -57,6 +57,6 @@ README.md for the tenets.
 - Blocks, exploded lists and broken chains indent from the line they open on
   (`Printer::open`/`close`), not from a tracked indent level.
 - Operator chains (`print/ops.rs`): a same-precedence run explodes if the
-  author broke a line before/after any of its operators, or an operand that
+  author broke a line anywhere between two operands (incl. around comments), or an operand that
   is itself an operator group explodes (not through calls/parens/closures).
   Assignments are never groups.
