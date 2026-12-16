@@ -56,3 +56,7 @@ README.md for the tenets.
   `{ x }` (braces are never removed); otherwise it's a normal block.
 - Blocks, exploded lists and broken chains indent from the line they open on
   (`Printer::open`/`close`), not from a tracked indent level.
+- Operator chains (`print/ops.rs`): a same-precedence run explodes if the
+  author broke a line anywhere between two operands (incl. around comments), or an operand that
+  is itself an operator group explodes (not through calls/parens/closures).
+  Assignments are never groups.
