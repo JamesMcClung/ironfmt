@@ -2,6 +2,7 @@
 
 pub(crate) struct Printer {
     out: String,
+    /// Indentation in spaces for new lines.
     indent: usize,
     pending: Ws,
 }
@@ -55,8 +56,8 @@ impl Printer {
     /// contents indent one level deeper than `line_width`, the indentation
     /// of the line it opens on.
     pub fn open(&mut self, line_width: usize) -> Open {
-        let open = Open { saved: self.indent, line: line_width / 4 };
-        self.indent = open.line + 1;
+        let open = Open { saved: self.indent, line: line_width };
+        self.indent = line_width + 4;
         open
     }
 
@@ -72,7 +73,7 @@ impl Printer {
     }
 
     pub fn indent_width(&self) -> usize {
-        self.indent * 4
+        self.indent
     }
 
     /// Indentation of the line the next token will land on. Differs from
