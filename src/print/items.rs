@@ -2,7 +2,7 @@
 
 use ra_ap_syntax::{SyntaxKind, SyntaxNode};
 
-use super::{node, trivia};
+use super::{node, spaced, trivia};
 use crate::printer::Printer;
 
 pub(crate) fn source_file(p: &mut Printer, file: &SyntaxNode) {
@@ -24,4 +24,10 @@ pub(crate) fn source_file(p: &mut Printer, file: &SyntaxNode) {
             },
         }
     }
+}
+
+/// Attributes and doc comments on their own lines, then the signature with
+/// single spaces (none before the parameter or generic parameter list).
+pub(crate) fn fn_(p: &mut Printer, n: &SyntaxNode) {
+    spaced(p, n, &[SyntaxKind::PARAM_LIST, SyntaxKind::GENERIC_PARAM_LIST]);
 }
