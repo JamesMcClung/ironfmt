@@ -1,0 +1,49 @@
+# Iron
+
+A Rust formatter: rustfmt's style, but line breaks come from author-controlled
+signals (trailing commas, breaks before `.`/operators), never line width. See
+README.md for the tenets.
+
+## Commands
+
+- `cargo test` — everything except the corpus run.
+- `IRON_BLESS=1 cargo test --test fixtures` — rewrite `*.out.rs` from actual
+  output; review with `git diff` before committing.
+- `cargo test --release --test corpus -- --ignored --nocapture` — run the
+  invariants over every `.rs` in `~/.cargo/registry/src` (~75 s). Run it after
+  any printer change; it has found real bugs the fixtures missed.
+
+## Architecture
+
+- `ra_ap_syntax` (pinned `=0.0.372`; API churns weekly, upgrade deliberately)
+  gives a lossless tree. `src/print/mod.rs::node` dispatches on `SyntaxKind`.
+- **Verbatim fallback:** any kind without a dispatch arm is printed as written
+  (`print/verbatim.rs`), with only whitespace re-indented relative to the
+  output line it lands on. To cover a new construct: add an arm + fixtures.
+- `Printer` owns whitespace: callers request `space`/`newline`/`blank_line`;
+  the strongest pending request wins at the next token. Indent is written
+  only at flush, so no trailing whitespace.
+- `print::spaced` prints children space-separated (with `tight` exceptions);
+  most simple nodes use it.
+
+## Tests
+
+- Fixtures: `tests/fixtures/<area>/X.in.rs` + `X.out.rs`, or canonical
+  `X.rs` (must be unchanged). Every fixture also checks the invariants in
+  `tests/support/mod.rs`: token stream unchanged (modulo trailing commas),
+  comments unchanged, idempotent.
+- `tests/fixtures/rustfmt/` must also be rustfmt-stable — don't put
+  width-dependent examples there (e.g. short exploded lists, which rustfmt
+  collapses).
+
+## ra_ap_syntax gotchas
+
+- The `SHEBANG` token includes its trailing `\n`.
+- Doc comments are `DOC_COMMENT` nodes, not `COMMENT` tokens.
+- A comment directly preceding an item is a child of that item's node.
+
+## Width-independent decisions so far
+
+- Empty block → `{}`; empty statements (`;`) are kept, one per line.
+- A comment inside a comma list explodes it (and adds the trailing comma).
+- The author's line break before `else` in let-else is kept.
