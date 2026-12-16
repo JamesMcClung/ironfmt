@@ -2,8 +2,16 @@
 
 pub(crate) struct Printer {
     out: String,
+    /// Indentation in spaces for new lines.
     indent: usize,
     pending: Ws,
+}
+
+/// Indentation state saved by `Printer::open`.
+#[must_use]
+pub(crate) struct Open {
+    saved: usize,
+    line: usize,
 }
 
 /// Whitespace requested before the next token; the strongest request wins.
@@ -44,16 +52,28 @@ impl Printer {
         self.request(Ws::BlankLine);
     }
 
-    pub fn indent(&mut self) {
-        self.indent += 1;
+    /// Start a nested construct (block, exploded list, broken chain) whose
+    /// contents indent one level deeper than `line_width`, the indentation
+    /// of the line it opens on.
+    pub fn open(&mut self, line_width: usize) -> Open {
+        let open = Open { saved: self.indent, line: line_width };
+        self.indent = line_width + 4;
+        open
     }
 
-    pub fn dedent(&mut self) {
-        self.indent -= 1;
+    /// End a construct begun with `open`, putting `close` (if any) on its
+    /// own line at the opening line's indent.
+    pub fn close(&mut self, open: Open, close: Option<&str>) {
+        if let Some(text) = close {
+            self.indent = open.line;
+            self.newline();
+            self.token(text);
+        }
+        self.indent = open.saved;
     }
 
     pub fn indent_width(&self) -> usize {
-        self.indent * 4
+        self.indent
     }
 
     /// Indentation of the line the next token will land on. Differs from
@@ -116,23 +136,32 @@ mod tests {
     fn indent_applies_on_flush_only() {
         let mut p = Printer::new();
         p.token("{");
-        p.indent();
+        let open = p.open(p.line_indent());
         p.newline();
         p.token("x");
-        p.dedent();
-        p.newline();
-        p.token("}");
+        p.close(open, Some("}"));
         assert_eq!(p.finish(), "{\n    x\n}\n");
     }
 
     #[test]
     fn blank_line_has_no_trailing_spaces() {
         let mut p = Printer::new();
-        p.indent();
+        let _open = p.open(0);
         p.token("a");
         p.blank_line();
         p.token("b");
         assert_eq!(p.finish(), "a\n\n    b\n");
+    }
+
+    #[test]
+    fn close_aligns_with_the_opening_line_not_the_saved_level() {
+        let mut p = Printer::new();
+        p.raw("f(a\n        .b(), {");
+        let open = p.open(p.line_indent());
+        p.newline();
+        p.token("y");
+        p.close(open, Some("})"));
+        assert_eq!(p.finish(), "f(a\n        .b(), {\n            y\n        })\n");
     }
 
     #[test]

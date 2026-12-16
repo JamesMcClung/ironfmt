@@ -21,7 +21,7 @@ pub(crate) fn print_file(file: &SourceFile) -> String {
 pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
     match n.kind() {
         SyntaxKind::FN => items::fn_(p, n),
-        SyntaxKind::BLOCK_EXPR | SyntaxKind::RET_TYPE => spaced(p, n, &[]),
+        SyntaxKind::BLOCK_EXPR | SyntaxKind::RET_TYPE | SyntaxKind::CLOSURE_EXPR => spaced(p, n, &[]),
         SyntaxKind::ARG_LIST | SyntaxKind::PARAM_LIST => lists::comma_list(p, n),
         kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::STMT_LIST => blocks::stmt_list(p, n),
@@ -66,7 +66,9 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             NodeOrToken::Node(child) => node(p, child),
             NodeOrToken::Token(t) => p.token(t.text()),
         }
-        if matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) {
+        // Attributes on items/statements get their own line; on a closure
+        // (an expression, often inside an argument list) they stay inline.
+        if matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) && n.kind() != SyntaxKind::CLOSURE_EXPR {
             p.newline();
         }
     }

@@ -15,6 +15,7 @@ use crate::printer::Printer;
 pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
     let explode = explodes(n);
     let mut first_token = true;
+    let mut open = None;
     for el in n.children_with_tokens() {
         match &el {
             NodeOrToken::Node(item) => {
@@ -38,16 +39,13 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
                 _ if first_token => {
                     p.token(t.text());
                     if explode {
-                        p.indent();
+                        open = Some(p.open(p.line_indent()));
                     }
                 }
-                _ => {
-                    if explode {
-                        p.dedent();
-                        p.newline();
-                    }
-                    p.token(t.text());
-                }
+                _ => match open.take() {
+                    Some(o) => p.close(o, Some(t.text())),
+                    None => p.token(t.text()),
+                },
             },
         }
         if el.as_token().is_some_and(|t| !t.kind().is_trivia()) {
