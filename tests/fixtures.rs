@@ -9,6 +9,11 @@ fn token_stream_ignores_trailing_commas_and_whitespace() {
 }
 
 #[test]
+fn token_stream_ignores_newline_inside_shebang() {
+    assert_eq!(support::token_stream("#!/x"), support::token_stream("#!/x\n"));
+}
+
+#[test]
 fn comments_ignore_reindentation() {
     assert_eq!(
         support::comments("/* a\n    b */ fn f() {}"),
