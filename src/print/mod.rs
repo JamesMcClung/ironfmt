@@ -22,7 +22,12 @@ pub(crate) fn print_file(file: &SourceFile) -> String {
 pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
     match n.kind() {
         SyntaxKind::FN => items::fn_(p, n),
-        SyntaxKind::BLOCK_EXPR | SyntaxKind::RET_TYPE | SyntaxKind::CLOSURE_EXPR => spaced(p, n, &[]),
+        SyntaxKind::BLOCK_EXPR
+        | SyntaxKind::RET_TYPE
+        | SyntaxKind::CLOSURE_EXPR
+        | SyntaxKind::IF_EXPR
+        | SyntaxKind::WHILE_EXPR
+        | SyntaxKind::LET_EXPR => spaced(p, n, &[]),
         SyntaxKind::ARG_LIST | SyntaxKind::PARAM_LIST => lists::comma_list(p, n),
         kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::BIN_EXPR => ops::binary(p, n),
@@ -46,6 +51,7 @@ const KEEP_BREAK_BEFORE: &[SyntaxKind] =
 fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
     let mut first = true;
     let mut prev = None;
+    let mut start_lines = 0;
     for el in n.children_with_tokens() {
         let kind = el.kind();
         match &el {
@@ -57,7 +63,12 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             _ => {}
         }
         let keep_break = KEEP_BREAK_BEFORE.contains(&kind) || prev == Some(SyntaxKind::WHERE_CLAUSE);
-        if !first && keep_break && trivia::newlines_before(&el) > 0 {
+        // rustfmt: after a condition spanning lines, `{` starts its own line.
+        let brace_after_long_condition = matches!(n.kind(), SyntaxKind::IF_EXPR | SyntaxKind::WHILE_EXPR)
+            && kind == SyntaxKind::BLOCK_EXPR
+            && prev != Some(SyntaxKind::ELSE_KW)
+            && p.lines() > start_lines;
+        if brace_after_long_condition || (!first && keep_break && trivia::newlines_before(&el) > 0) {
             p.newline();
         } else if !first && !tight.contains(&kind) {
             p.space();
@@ -67,6 +78,10 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
         match &el {
             NodeOrToken::Node(child) => node(p, child),
             NodeOrToken::Token(t) => p.token(t.text()),
+        }
+        if matches!(kind, SyntaxKind::IF_KW | SyntaxKind::WHILE_KW) {
+            // The condition starts here; lines before don't count.
+            start_lines = p.lines();
         }
         // Attributes on items/statements get their own line; on a closure
         // (an expression, often inside an argument list) they stay inline.

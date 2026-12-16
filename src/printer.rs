@@ -2,6 +2,8 @@
 
 pub(crate) struct Printer {
     out: String,
+    /// Number of line breaks written so far.
+    lines: usize,
     /// Indentation in spaces for new lines.
     indent: usize,
     pending: Ws,
@@ -25,7 +27,7 @@ pub(crate) enum Ws {
 
 impl Printer {
     pub fn new() -> Self {
-        Printer { out: String::new(), indent: 0, pending: Ws::None }
+        Printer { out: String::new(), lines: 0, indent: 0, pending: Ws::None }
     }
 
     /// Write a single-line token.
@@ -37,7 +39,13 @@ impl Printer {
     /// Write text as-is (it may span lines).
     pub fn raw(&mut self, text: &str) {
         self.flush();
+        self.lines += text.matches('\n').count();
         self.out.push_str(text);
+    }
+
+    /// Line breaks written so far (pending whitespace not included).
+    pub fn lines(&self) -> usize {
+        self.lines
     }
 
     pub fn space(&mut self) {
@@ -107,8 +115,10 @@ impl Printer {
             Ws::Space => self.out.push(' '),
             Ws::Newline | Ws::BlankLine => {
                 self.out.push('\n');
+                self.lines += 1;
                 if pending == Ws::BlankLine {
                     self.out.push('\n');
+                    self.lines += 1;
                 }
                 let width = self.indent_width();
                 self.out.extend(std::iter::repeat_n(' ', width));

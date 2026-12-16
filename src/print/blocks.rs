@@ -15,7 +15,7 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
         p.token("{}");
         return;
     }
-    if let Some(expr) = one_line_closure_body(n).filter(prints_on_one_line) {
+    if let Some(expr) = one_line_body(n) {
         p.token("{");
         p.space();
         node(p, &expr);
@@ -70,21 +70,51 @@ fn line_before(p: &mut Printer, el: &SyntaxElement, first: &mut bool) {
     *first = false;
 }
 
-/// A closure body the author wrote on one line holding a single expression
-/// (`|x| { x + 1 }`) stays on one line; returns that expression.
-fn one_line_closure_body(n: &SyntaxNode) -> Option<SyntaxNode> {
+/// A block the author wrote on one line holding a single expression stays on
+/// one line (`|x| { x + 1 }`, `A => { x }`, `if a { 1 } else { 2 }`); returns
+/// that expression. Only closure, match-arm and if/else blocks qualify; an
+/// if/else chain qualifies only as a whole.
+fn one_line_body(n: &SyntaxNode) -> Option<SyntaxNode> {
     let block = n.parent().filter(|b| b.kind() == SyntaxKind::BLOCK_EXPR)?;
-    block.parent().filter(|c| c.kind() == SyntaxKind::CLOSURE_EXPR)?;
-    if n.text().contains_char('\n') {
-        return None;
+    let owner = block.parent()?;
+    match owner.kind() {
+        SyntaxKind::CLOSURE_EXPR | SyntaxKind::MATCH_ARM => {
+            if n.text().contains_char('\n') {
+                return None;
+            }
+        }
+        SyntaxKind::IF_EXPR => {
+            let top = owner
+                .ancestors()
+                .take_while(|a| a.kind() == SyntaxKind::IF_EXPR)
+                .last()
+                .unwrap_or(owner);
+            if top.text().contains_char('\n') || !if_chain_blocks(&top).all(|b| single_expr(&b).is_some()) {
+                return None;
+            }
+        }
+        _ => return None,
     }
-    let mut inner = n.children_with_tokens().filter(|el| {
+    single_expr(n)
+}
+
+/// The statement lists of every block in an if/else chain.
+fn if_chain_blocks(top: &SyntaxNode) -> impl Iterator<Item = SyntaxNode> {
+    std::iter::successors(Some(top.clone()), |i| i.children().find(|c| c.kind() == SyntaxKind::IF_EXPR))
+        .flat_map(|i| i.children().filter(|c| c.kind() == SyntaxKind::BLOCK_EXPR).collect::<Vec<_>>())
+        .filter_map(|b| b.children().find(|c| c.kind() == SyntaxKind::STMT_LIST))
+}
+
+/// The single expression of a statement list, if that's all it holds and
+/// Iron prints it on one line.
+fn single_expr(stmts: &SyntaxNode) -> Option<SyntaxNode> {
+    let mut inner = stmts.children_with_tokens().filter(|el| {
         !matches!(el.kind(), SyntaxKind::WHITESPACE | SyntaxKind::L_CURLY | SyntaxKind::R_CURLY)
     });
     let only = inner.next()?.into_node()?;
     let is_statement = matches!(only.kind(), SyntaxKind::LET_STMT | SyntaxKind::EXPR_STMT)
         || ra_ap_syntax::ast::Item::can_cast(only.kind());
-    (inner.next().is_none() && !is_statement).then_some(only)
+    (inner.next().is_none() && !is_statement && prints_on_one_line(&only)).then_some(only)
 }
 
 /// Whether Iron itself keeps `n` on one line (a trailing comma, statement
