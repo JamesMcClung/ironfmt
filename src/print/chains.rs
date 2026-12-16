@@ -1,0 +1,106 @@
+//! Method chains (calls, fields, `.await`, `?`, indexing, calls on results).
+//!
+//! The author decides every line break before a `.`; none are added. The
+//! first kept break indents the rest of the chain one level, so lists
+//! exploded inside a link and chains nested in arguments indent from the
+//! right line.
+
+use ra_ap_syntax::{NodeOrToken, SyntaxKind, SyntaxNode};
+
+use super::{node, trivia};
+use crate::printer::Printer;
+
+pub(crate) const CHAIN_KINDS: &[SyntaxKind] = &[
+    SyntaxKind::METHOD_CALL_EXPR,
+    SyntaxKind::FIELD_EXPR,
+    SyntaxKind::TRY_EXPR,
+    SyntaxKind::AWAIT_EXPR,
+    SyntaxKind::INDEX_EXPR,
+    SyntaxKind::CALL_EXPR,
+];
+
+pub(crate) fn chain(p: &mut Printer, n: &SyntaxNode) {
+    // Spine from outermost to innermost; each link's receiver is its first child node.
+    let mut spine = vec![n.clone()];
+    let root = loop {
+        let receiver = receiver(spine.last().unwrap());
+        if CHAIN_KINDS.contains(&receiver.kind()) {
+            spine.push(receiver);
+        } else {
+            break receiver;
+        }
+    };
+    // Outer attributes (`#[cfg(x)] a.b()`) and comments around them come
+    // first; each attribute starts a line, and so does the expression.
+    let mut leading = false;
+    for link in &spine {
+        let recv = receiver(link);
+        for el in link.children_with_tokens().take_while(|el| el.as_node() != Some(&recv)) {
+            match &el {
+                NodeOrToken::Node(attr) => {
+                    if leading {
+                        p.newline();
+                    }
+                    node(p, attr);
+                    leading = true;
+                }
+                NodeOrToken::Token(t) if t.kind() == SyntaxKind::COMMENT => {
+                    trivia::comment(p, t);
+                    leading = true;
+                }
+                NodeOrToken::Token(_) => {}
+            }
+        }
+    }
+    if leading {
+        p.newline();
+    }
+    node(p, &root);
+
+    let mut indented = false;
+    let mut break_line = |p: &mut Printer| {
+        if !indented {
+            p.indent();
+            indented = true;
+        }
+        p.newline();
+    };
+    for link in spine.iter().rev() {
+        let recv = receiver(link);
+        let after_receiver = link
+            .children_with_tokens()
+            .skip_while(|el| el.as_node() != Some(&recv))
+            .skip(1);
+        for el in after_receiver {
+            match &el {
+                NodeOrToken::Node(child) => node(p, child),
+                NodeOrToken::Token(t) => match t.kind() {
+                    SyntaxKind::WHITESPACE => {}
+                    SyntaxKind::COMMENT => {
+                        if trivia::newlines_before(&el) > 0 {
+                            break_line(p);
+                        }
+                        trivia::comment(p, t);
+                    }
+                    SyntaxKind::DOT => {
+                        if trivia::newlines_before(&el) > 0 {
+                            break_line(p);
+                        }
+                        p.token(".");
+                    }
+                    _ => p.token(t.text()),
+                },
+            }
+        }
+    }
+    if indented {
+        p.dedent();
+    }
+}
+
+/// A link's receiver: its first child node other than an attribute.
+fn receiver(link: &SyntaxNode) -> SyntaxNode {
+    link.children()
+        .find(|c| c.kind() != SyntaxKind::ATTR)
+        .expect("chain node has a receiver")
+}

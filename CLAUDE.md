@@ -49,3 +49,6 @@ README.md for the tenets.
 - The author's line breaks before `else` in let-else, and around `where`
   clauses, are kept (`KEEP_BREAK_BEFORE` in `print/mod.rs`).
 - CRLF is normalized to LF before parsing (as rustc does).
+- Method chains (`print/chains.rs`): breaks before `.` are the author's,
+  never added; the first kept break indents the rest of the chain one level.
+  A break before a statement's `;` is kept, with `;` at statement indent.
