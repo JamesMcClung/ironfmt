@@ -15,7 +15,7 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
         p.token("{}");
         return;
     }
-    if let Some(expr) = one_line_closure_body(n) {
+    if let Some(expr) = one_line_closure_body(n).filter(prints_on_one_line) {
         p.token("{");
         p.space();
         node(p, &expr);
@@ -85,4 +85,13 @@ fn one_line_closure_body(n: &SyntaxNode) -> Option<SyntaxNode> {
     let is_statement = matches!(only.kind(), SyntaxKind::LET_STMT | SyntaxKind::EXPR_STMT)
         || ra_ap_syntax::ast::Item::can_cast(only.kind());
     (inner.next().is_none() && !is_statement).then_some(only)
+}
+
+/// Whether Iron itself keeps `n` on one line (a trailing comma, statement
+/// block or attribute inside would break it, and the block must explode
+/// too, or the next run would see the break and explode it then).
+fn prints_on_one_line(n: &SyntaxNode) -> bool {
+    let mut scratch = Printer::new();
+    node(&mut scratch, n);
+    !scratch.finish().trim_end().contains('\n')
 }
