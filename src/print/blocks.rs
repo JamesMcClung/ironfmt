@@ -1,6 +1,6 @@
 //! Blocks and statements.
 
-use ra_ap_syntax::{AstNode, NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode};
+use ra_ap_syntax::{AstNode, NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode, TextRange};
 
 use super::{node, spaced, trivia};
 use crate::printer::Printer;
@@ -121,7 +121,27 @@ fn single_expr(stmts: &SyntaxNode) -> Option<SyntaxNode> {
 /// block or attribute inside would break it, and the block must explode
 /// too, or the next run would see the break and explode it then).
 fn prints_on_one_line(n: &SyntaxNode) -> bool {
+    let key = (n.text_range(), n.kind());
+    if let Some(&known) = ONE_LINE_CACHE.with_borrow(|c| c.get(&key).copied()).as_ref() {
+        return known;
+    }
     let mut scratch = Printer::new();
     node(&mut scratch, n);
-    !scratch.finish().trim_end().contains('\n')
+    let one_line = !scratch.finish().trim_end().contains('\n');
+    ONE_LINE_CACHE.with_borrow_mut(|c| c.insert(key, one_line));
+    one_line
+}
+
+thread_local! {
+    /// `prints_on_one_line` results for the file being formatted. Nested
+    /// one-line checks render subtrees repeatedly; without this, nesting
+    /// depth costs exponential time. Whether a node breaks doesn't depend on
+    /// where it is printed, so results are reusable within one file.
+    static ONE_LINE_CACHE: std::cell::RefCell<std::collections::HashMap<(TextRange, SyntaxKind), bool>> =
+        Default::default();
+}
+
+/// Forget cached results; call before formatting a new file.
+pub(crate) fn reset_cache() {
+    ONE_LINE_CACHE.with_borrow_mut(|c| c.clear());
 }

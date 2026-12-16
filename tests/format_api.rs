@@ -20,3 +20,20 @@ fn crlf_with_comments_and_multiline_strings() {
         "// c\nfn f() {\n    let s = \"a\nb\"; /* x\n */\n}\n"
     );
 }
+
+#[test]
+fn deeply_nested_one_line_blocks_format_quickly() {
+    // Each one-line check renders its subtree; without caching this is
+    // exponential in nesting depth (depth 12 took minutes).
+    let mut ifs = String::from("1");
+    let mut closures = String::from("a");
+    for _ in 0..14 {
+        ifs = format!("if a {{ {ifs} }} else {{ 1 }}");
+        closures = format!("|a| {{ {closures} }}");
+    }
+    let src = format!("fn f() {{\n    let x = {ifs};\n    let y = {closures};\n}}\n");
+    let start = std::time::Instant::now();
+    let out = iron::format(&src).unwrap();
+    assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
+    assert_eq!(out, src);
+}
