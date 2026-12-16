@@ -30,6 +30,10 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
     }
 }
 
+/// Kinds where the author's line break before them is kept (e.g. `else` of a
+/// let-else after a multi-line initializer).
+const KEEP_BREAK_BEFORE: &[SyntaxKind] = &[SyntaxKind::LET_ELSE];
+
 /// Print children separated by single spaces, except before the kinds in
 /// `tight`. Attributes and doc comments go on their own lines; comments stay
 /// where the author put them.
@@ -45,7 +49,9 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             }
             _ => {}
         }
-        if !first && !tight.contains(&kind) {
+        if !first && KEEP_BREAK_BEFORE.contains(&kind) && trivia::newlines_before(&el) > 0 {
+            p.newline();
+        } else if !first && !tight.contains(&kind) {
             p.space();
         }
         first = false;
