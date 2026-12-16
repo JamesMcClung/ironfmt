@@ -60,3 +60,23 @@ fn non_utf8_file_is_an_error() {
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(fs::read(&f).unwrap(), [0xff, 0xfe]);
 }
+
+#[cfg(unix)]
+#[test]
+fn unreadable_subdirectory_does_not_stop_the_walk() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    for sub in ["a", "b", "c"] {
+        fs::create_dir(d.join(sub)).unwrap();
+    }
+    fs::write(d.join("c/bad.rs"), "fn f( {").unwrap();
+    fs::set_permissions(d.join("b"), fs::Permissions::from_mode(0o000)).unwrap();
+    let out = iron(&[d]);
+    fs::set_permissions(d.join("b"), fs::Permissions::from_mode(0o755)).unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1));
+    // `c` is still visited after `b` fails, and the error names `b`.
+    assert!(stderr.contains("bad.rs:1:6:"), "{stderr}");
+    assert!(stderr.contains(&format!("{}", d.join("b").display())), "{stderr}");
+}

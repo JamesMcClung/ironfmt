@@ -12,10 +12,7 @@ fn main() -> ExitCode {
     let mut ok = true;
     for arg in &args {
         if arg.is_dir() {
-            if let Err(e) = walk(arg, &mut files) {
-                eprintln!("{}: {e}", arg.display());
-                ok = false;
-            }
+            ok &= walk(arg, &mut files);
         } else {
             files.push(arg.clone());
         }
@@ -27,24 +24,36 @@ fn main() -> ExitCode {
 }
 
 /// Collect `.rs` files under `dir`, skipping `target` and dot-directories
-/// and not following symlinks.
-fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
-    let mut entries = fs::read_dir(dir)?.collect::<io::Result<Vec<_>>>()?;
+/// and not following symlinks. Unreadable directories are reported and
+/// skipped; returns false if there were any.
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> bool {
+    let mut entries = match fs::read_dir(dir).and_then(|rd| rd.collect::<io::Result<Vec<_>>>()) {
+        Ok(entries) => entries,
+        Err(e) => {
+            eprintln!("{}: {e}", dir.display());
+            return false;
+        }
+    };
+    let mut ok = true;
     entries.sort_by_key(|e| e.file_name());
     for entry in entries {
         let path = entry.path();
-        let ty = entry.file_type()?;
+        let Ok(ty) = entry.file_type() else {
+            eprintln!("{}: cannot read file type", path.display());
+            ok = false;
+            continue;
+        };
         let name = entry.file_name();
         let name = name.to_string_lossy();
         if ty.is_dir() {
             if name != "target" && !name.starts_with('.') {
-                walk(&path, out)?;
+                ok &= walk(&path, out);
             }
         } else if ty.is_file() && path.extension().is_some_and(|e| e == "rs") {
             out.push(path);
         }
     }
-    Ok(())
+    ok
 }
 
 /// Format one file in place. Returns false (after reporting) on any error.
