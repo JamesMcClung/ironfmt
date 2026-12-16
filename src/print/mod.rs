@@ -2,6 +2,7 @@
 //! printer are emitted verbatim (re-indented only).
 
 mod blocks;
+mod chains;
 mod items;
 mod lists;
 mod trivia;
@@ -22,7 +23,7 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         SyntaxKind::FN => items::fn_(p, n),
         SyntaxKind::BLOCK_EXPR | SyntaxKind::RET_TYPE => spaced(p, n, &[]),
         SyntaxKind::ARG_LIST | SyntaxKind::PARAM_LIST => lists::comma_list(p, n),
-        SyntaxKind::CALL_EXPR => spaced(p, n, &[SyntaxKind::ARG_LIST]),
+        kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::STMT_LIST => blocks::stmt_list(p, n),
         SyntaxKind::LET_STMT => blocks::let_stmt(p, n),
         SyntaxKind::EXPR_STMT => blocks::expr_stmt(p, n),
