@@ -2,8 +2,8 @@
 //!
 //! A group is the left-spine run of same-precedence operators (`a + b - c`).
 //! It explodes — every operator starting its own line, one level deeper than
-//! the line the group starts on — if the author broke a line next to any of
-//! its operators, or if an operand that is itself an operator group explodes.
+//! the line the group starts on — if the author broke a line anywhere between
+//! two of its operands (next to an operator or around a comment), or if an operand that is itself an operator group explodes.
 //! Otherwise it is joined onto one line. Assignments are not groups.
 
 use ra_ap_syntax::{NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode};
@@ -26,9 +26,14 @@ pub(crate) fn binary(p: &mut Printer, n: &SyntaxNode) {
                 if !first_operand {
                     p.space();
                 }
-                first_operand = false;
                 in_operator = false;
                 node(p, operand);
+                // Open right after the first operand, so comments before the
+                // first operator also land at the continuation indent.
+                if first_operand && explode {
+                    open = Some(p.open(start_line));
+                }
+                first_operand = false;
             }
             NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
@@ -36,9 +41,6 @@ pub(crate) fn binary(p: &mut Printer, n: &SyntaxNode) {
                 _ => {
                     if !in_operator {
                         if explode {
-                            if open.is_none() {
-                                open = Some(p.open(start_line));
-                            }
                             p.newline();
                         } else {
                             p.space();
@@ -68,20 +70,13 @@ fn group_elements(n: &SyntaxNode, level: u8) -> Vec<SyntaxElement> {
     out
 }
 
-/// Whether the group rooted at `n` explodes (see module docs).
+/// Whether the group rooted at `n` explodes (see module docs). A line break
+/// anywhere between two operands counts, including around comments.
 fn explodes(n: &SyntaxNode) -> bool {
     let Some(level) = precedence(n) else { return false };
-    let elements = group_elements(n, level);
-    elements.iter().enumerate().any(|(i, el)| match el {
+    group_elements(n, level).iter().any(|el| match el {
         NodeOrToken::Node(operand) => precedence(operand).is_some() && explodes(operand),
-        // Tokens in a group are operators or trivia.
-        NodeOrToken::Token(t) => {
-            !t.kind().is_trivia()
-                && (trivia::newlines_before(el) > 0
-                    || elements.get(i + 1).is_some_and(|next| {
-                        next.kind() == SyntaxKind::WHITESPACE && next.to_string().contains('\n')
-                    }))
-        }
+        NodeOrToken::Token(t) => t.kind() == SyntaxKind::WHITESPACE && t.text().contains('\n'),
     })
 }
 
