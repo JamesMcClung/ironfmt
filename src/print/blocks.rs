@@ -1,6 +1,6 @@
 //! Blocks and statements.
 
-use ra_ap_syntax::{NodeOrToken, SyntaxKind, SyntaxNode};
+use ra_ap_syntax::{NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode};
 
 use super::{node, spaced, trivia};
 use crate::printer::Printer;
@@ -8,9 +8,9 @@ use crate::printer::Printer;
 /// `{ stmts }`: empty → `{}`, otherwise one statement per line, at most one
 /// blank line between statements, none after `{` or before `}`.
 pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
-    let has_content = n
-        .children_with_tokens()
-        .any(|el| el.as_node().is_some() || el.kind() == SyntaxKind::COMMENT);
+    let has_content = n.children_with_tokens().any(|el| {
+        !matches!(el.kind(), SyntaxKind::WHITESPACE | SyntaxKind::L_CURLY | SyntaxKind::R_CURLY)
+    });
     if !has_content {
         p.token("{}");
         return;
@@ -19,12 +19,7 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
     for el in n.children_with_tokens() {
         match &el {
             NodeOrToken::Node(child) => {
-                if first {
-                    p.newline();
-                } else {
-                    trivia::separator(p, &el);
-                }
-                first = false;
+                line_before(p, &el, &mut first);
                 node(p, child);
             }
             NodeOrToken::Token(t) => match t.kind() {
@@ -42,7 +37,11 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
                     p.newline();
                     p.token("}");
                 }
-                _ => p.token(t.text()),
+                // An empty statement (lone `;`).
+                _ => {
+                    line_before(p, &el, &mut first);
+                    p.token(t.text());
+                }
             },
         }
     }
@@ -54,4 +53,14 @@ pub(crate) fn let_stmt(p: &mut Printer, n: &SyntaxNode) {
 
 pub(crate) fn expr_stmt(p: &mut Printer, n: &SyntaxNode) {
     spaced(p, n, &[SyntaxKind::SEMICOLON]);
+}
+
+/// Line break before a statement: no blank line directly after `{`.
+fn line_before(p: &mut Printer, el: &SyntaxElement, first: &mut bool) {
+    if *first {
+        p.newline();
+    } else {
+        trivia::separator(p, el);
+    }
+    *first = false;
 }
