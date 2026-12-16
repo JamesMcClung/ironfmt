@@ -3,6 +3,7 @@
 
 mod blocks;
 mod items;
+mod lists;
 mod trivia;
 mod verbatim;
 
@@ -20,6 +21,8 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
     match n.kind() {
         SyntaxKind::FN => items::fn_(p, n),
         SyntaxKind::BLOCK_EXPR | SyntaxKind::RET_TYPE => spaced(p, n, &[]),
+        SyntaxKind::ARG_LIST | SyntaxKind::PARAM_LIST => lists::comma_list(p, n),
+        SyntaxKind::CALL_EXPR => spaced(p, n, &[SyntaxKind::ARG_LIST]),
         SyntaxKind::STMT_LIST => blocks::stmt_list(p, n),
         SyntaxKind::LET_STMT => blocks::let_stmt(p, n),
         SyntaxKind::EXPR_STMT => blocks::expr_stmt(p, n),

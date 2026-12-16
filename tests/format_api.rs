@@ -1,6 +1,6 @@
 #[test]
-fn valid_source_is_returned_unchanged() {
-    let src = "fn main() {\n    foo(a,\n  b);\n}\n";
+fn canonical_source_is_returned_unchanged() {
+    let src = "fn main() {\n    foo(\n        a,\n        b,\n    );\n}\n";
     assert_eq!(iron::format(src).unwrap(), src);
 }
 
