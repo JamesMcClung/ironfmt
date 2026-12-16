@@ -43,6 +43,13 @@ impl Printer {
         self.out.push_str(text);
     }
 
+    /// Whether the current output line holds only closing delimiters after
+    /// its indentation (e.g. `)` or `})`).
+    pub fn line_is_only_closers(&self) -> bool {
+        let line = self.out.rsplit('\n').next().unwrap_or("").trim();
+        !line.is_empty() && line.chars().all(|c| matches!(c, ')' | ']' | '}'))
+    }
+
     /// Line breaks written so far (pending whitespace not included).
     pub fn lines(&self) -> usize {
         self.lines

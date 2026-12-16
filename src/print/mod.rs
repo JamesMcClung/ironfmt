@@ -69,11 +69,15 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             _ => {}
         }
         let keep_break = KEEP_BREAK_BEFORE.contains(&kind) || prev == Some(SyntaxKind::WHERE_CLAUSE);
-        // rustfmt: after a condition spanning lines, `{` starts its own line.
-        let brace_after_long_condition = matches!(n.kind(), SyntaxKind::IF_EXPR | SyntaxKind::WHILE_EXPR)
-            && kind == SyntaxKind::BLOCK_EXPR
-            && prev != Some(SyntaxKind::ELSE_KW)
-            && p.lines() > start_lines;
+        // rustfmt 2024: after a condition/scrutinee spanning lines, `{` starts
+        // its own line — unless the last line is only closers (`) {`).
+        let brace_after_long_condition = matches!(
+            (n.kind(), kind),
+            (SyntaxKind::IF_EXPR | SyntaxKind::WHILE_EXPR, SyntaxKind::BLOCK_EXPR)
+                | (SyntaxKind::MATCH_EXPR, SyntaxKind::MATCH_ARM_LIST)
+        ) && prev != Some(SyntaxKind::ELSE_KW)
+            && p.lines() > start_lines
+            && !p.line_is_only_closers();
         if brace_after_long_condition || (!first && keep_break && trivia::newlines_before(&el) > 0) {
             p.newline();
         } else if !first && !tight.contains(&kind) {
@@ -85,7 +89,7 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             NodeOrToken::Node(child) => node(p, child),
             NodeOrToken::Token(t) => p.token(t.text()),
         }
-        if matches!(kind, SyntaxKind::IF_KW | SyntaxKind::WHILE_KW) {
+        if matches!(kind, SyntaxKind::IF_KW | SyntaxKind::WHILE_KW | SyntaxKind::MATCH_KW) {
             // The condition starts here; lines before don't count.
             start_lines = p.lines();
         }
