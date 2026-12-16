@@ -26,6 +26,9 @@ impl fmt::Display for FormatError {
 impl std::error::Error for FormatError {}
 
 pub fn format(src: &str) -> Result<String, FormatError> {
+    // rustc normalizes CRLF before lexing, so a `\r\n` inside a string literal
+    // means `\n`; doing the same keeps such files parseable and the output LF.
+    let src = &src.replace("\r\n", "\n");
     let parse = SourceFile::parse(src, Edition::Edition2024);
     let errors = parse.errors();
     if !errors.is_empty() {
