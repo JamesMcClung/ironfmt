@@ -46,4 +46,6 @@ README.md for the tenets.
 
 - Empty block → `{}`; empty statements (`;`) are kept, one per line.
 - A comment inside a comma list explodes it (and adds the trailing comma).
-- The author's line break before `else` in let-else is kept.
+- The author's line breaks before `else` in let-else, and around `where`
+  clauses, are kept (`KEEP_BREAK_BEFORE` in `print/mod.rs`).
+- CRLF is normalized to LF before parsing (as rustc does).
