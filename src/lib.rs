@@ -1,3 +1,4 @@
+mod print;
 mod printer;
 
 use std::fmt;
@@ -37,7 +38,7 @@ pub fn format(src: &str) -> Result<String, FormatError> {
             .collect();
         return Err(FormatError { errors });
     }
-    Ok(src.to_string())
+    Ok(print::print_file(&parse.tree()))
 }
 
 fn line_col(src: &str, offset: usize) -> (usize, usize) {

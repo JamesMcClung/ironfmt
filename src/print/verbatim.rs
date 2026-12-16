@@ -1,0 +1,44 @@
+//! Emit a node exactly as written, shifting its continuation lines by the
+//! change in indentation of the line it starts on. Only whitespace tokens
+//! are touched, so string literals and comments stay byte-identical.
+
+use ra_ap_syntax::{SyntaxKind, SyntaxNode, SyntaxToken};
+
+use crate::printer::Printer;
+
+pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
+    let delta = p.indent_width() as isize - line_indent(n.first_token()) as isize;
+    for tok in n.descendants_with_tokens().filter_map(|e| e.into_token()) {
+        let text = tok.text();
+        if tok.kind() == SyntaxKind::WHITESPACE && text.contains('\n') {
+            let (breaks, trailing) = text.rsplit_once('\n').unwrap();
+            let newlines = breaks.matches('\n').count() + 1;
+            let width = (width(trailing) as isize + delta).max(0) as usize;
+            p.raw(&format!("{}{}", "\n".repeat(newlines), " ".repeat(width)));
+        } else {
+            p.raw(text);
+        }
+    }
+}
+
+/// Indentation width of the source line containing `tok`.
+fn line_indent(tok: Option<SyntaxToken>) -> usize {
+    let mut cur = tok.and_then(|t| t.prev_token());
+    while let Some(t) = cur {
+        let prev = t.prev_token();
+        if let Some((_, after)) = t.text().rsplit_once('\n') {
+            return if t.kind() == SyntaxKind::WHITESPACE { width(after) } else { 0 };
+        }
+        if prev.is_none() && t.kind() == SyntaxKind::WHITESPACE {
+            // Whitespace at the very start of the file indents the first line.
+            return width(t.text());
+        }
+        cur = prev;
+    }
+    0
+}
+
+/// Column width of leading whitespace, tabs counting as 4.
+fn width(ws: &str) -> usize {
+    ws.chars().map(|c| if c == '\t' { 4 } else { 1 }).sum()
+}

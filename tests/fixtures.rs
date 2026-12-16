@@ -73,3 +73,11 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
         }
     }
 }
+
+#[test]
+fn crlf_becomes_lf() {
+    assert_eq!(
+        iron::format("fn a() {}\r\n\r\n\r\nfn b() {}\r\n").unwrap(),
+        "fn a() {}\n\nfn b() {}\n"
+    );
+}
