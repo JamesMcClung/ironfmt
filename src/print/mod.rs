@@ -33,8 +33,10 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
 
 /// Kinds where the author's line break before them is kept (e.g. `else` of a
 /// let-else after a multi-line initializer, rustfmt's `where` on its own
-/// line). A break after a `where` clause (before the body) is kept too.
-const KEEP_BREAK_BEFORE: &[SyntaxKind] = &[SyntaxKind::LET_ELSE, SyntaxKind::WHERE_CLAUSE];
+/// line, a statement's `;` after a method chain). A break after a `where`
+/// clause (before the body) is kept too.
+const KEEP_BREAK_BEFORE: &[SyntaxKind] =
+    &[SyntaxKind::LET_ELSE, SyntaxKind::WHERE_CLAUSE, SyntaxKind::SEMICOLON];
 
 /// Print children separated by single spaces, except before the kinds in
 /// `tight`. Attributes and doc comments go on their own lines; comments stay
