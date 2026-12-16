@@ -1,5 +1,5 @@
 //! Emit a node exactly as written, shifting its continuation lines by the
-//! change in indentation of the line it starts on. Only whitespace tokens
+//! change in indentation of the line it starts on (source vs. output). Only whitespace tokens
 //! are touched, so string literals and comments stay byte-identical.
 
 use ra_ap_syntax::{SyntaxKind, SyntaxNode, SyntaxToken};
@@ -7,7 +7,7 @@ use ra_ap_syntax::{SyntaxKind, SyntaxNode, SyntaxToken};
 use crate::printer::Printer;
 
 pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
-    let delta = p.indent_width() as isize - line_indent(n.first_token()) as isize;
+    let delta = p.line_indent() as isize - line_indent(n.first_token()) as isize;
     for tok in n.descendants_with_tokens().filter_map(|e| e.into_token()) {
         let text = tok.text();
         if tok.kind() == SyntaxKind::WHITESPACE && text.contains('\n') {

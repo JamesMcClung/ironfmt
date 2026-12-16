@@ -56,6 +56,16 @@ impl Printer {
         self.indent * 4
     }
 
+    /// Indentation of the line the next token will land on. Differs from
+    /// `indent_width` when verbatim text left the cursor on a continuation line.
+    pub fn line_indent(&self) -> usize {
+        if self.pending >= Ws::Newline || self.out.is_empty() {
+            return self.indent_width();
+        }
+        let line = self.out.rsplit('\n').next().unwrap_or("");
+        line.len() - line.trim_start_matches(' ').len()
+    }
+
     pub fn finish(mut self) -> String {
         if !self.out.is_empty() {
             self.out.push('\n');
