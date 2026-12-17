@@ -5,9 +5,11 @@ mod blocks;
 mod chains;
 mod items;
 mod lists;
+mod macros;
 mod matches;
 mod ops;
 mod trivia;
+mod types;
 mod verbatim;
 
 use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxKind, SyntaxNode};
@@ -16,6 +18,8 @@ use crate::printer::Printer;
 
 pub(crate) fn print_file(file: &SourceFile) -> String {
     blocks::reset_cache();
+    lists::reset_cache();
+    macros::reset_cache();
     let mut p = Printer::new();
     items::source_file(&mut p, file.syntax());
     p.finish()
@@ -48,7 +52,35 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::RECORD_PAT_FIELD_LIST
         | SyntaxKind::GENERIC_PARAM_LIST
         | SyntaxKind::GENERIC_ARG_LIST
-        | SyntaxKind::TUPLE_TYPE => lists::comma_list(p, n),
+        | SyntaxKind::TUPLE_TYPE
+        | SyntaxKind::RECORD_FIELD_LIST
+        | SyntaxKind::TUPLE_FIELD_LIST
+        | SyntaxKind::VARIANT_LIST
+        | SyntaxKind::USE_TREE_LIST => lists::comma_list(p, n),
+        SyntaxKind::STRUCT
+        | SyntaxKind::ENUM
+        | SyntaxKind::UNION
+        | SyntaxKind::IMPL
+        | SyntaxKind::TRAIT
+        | SyntaxKind::MODULE
+        | SyntaxKind::EXTERN_BLOCK
+        | SyntaxKind::USE
+        | SyntaxKind::CONST
+        | SyntaxKind::STATIC
+        | SyntaxKind::TYPE_ALIAS
+        | SyntaxKind::RECORD_FIELD
+        | SyntaxKind::TUPLE_FIELD
+        | SyntaxKind::VARIANT => items::item(p, n),
+        SyntaxKind::USE_TREE => items::use_tree(p, n),
+        SyntaxKind::MACRO_CALL => macros::call(p, n),
+        SyntaxKind::MACRO_EXPR => spaced(p, n, &[]),
+        kind if types::KINDS.contains(&kind) => types::glued(p, n),
+        SyntaxKind::TYPE_BOUND_LIST => types::bounds(p, n),
+        SyntaxKind::WHERE_CLAUSE => types::where_clause(p, n),
+        SyntaxKind::PARENTHESIZED_ARG_LIST => lists::comma_list(p, n),
+        SyntaxKind::ITEM_LIST | SyntaxKind::ASSOC_ITEM_LIST | SyntaxKind::EXTERN_ITEM_LIST => {
+            blocks::stmt_list(p, n)
+        }
         SyntaxKind::RECORD_EXPR | SyntaxKind::RECORD_PAT => spaced(p, n, &[]),
         kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::BIN_EXPR => ops::binary(p, n),
@@ -75,6 +107,7 @@ const KEEP_BREAK_BEFORE: &[SyntaxKind] =
 fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
     let mut first = true;
     let mut prev = None;
+    let mut exploded_where = false;
     let mut start_lines = 0;
     for el in n.children_with_tokens() {
         let kind = el.kind();
@@ -96,13 +129,19 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
         ) && prev != Some(SyntaxKind::ELSE_KW)
             && p.lines() > start_lines
             && !p.line_is_only_closers();
-        if brace_after_long_condition || (!first && keep_break && trivia::newlines_before(&el) > 0) {
+        // After an exploded `where` clause, `{` starts its own line.
+        let brace_after_where = exploded_where && kind != SyntaxKind::SEMICOLON;
+        if brace_after_long_condition
+            || brace_after_where
+            || (!first && keep_break && trivia::newlines_before(&el) > 0)
+        {
             p.newline();
-        } else if !first && !tight.contains(&kind) {
+        } else if !first && !tight.contains(&kind) && !(n.kind() == SyntaxKind::IMPL && prev == Some(SyntaxKind::BANG)) {
             p.space();
         }
         first = false;
         prev = Some(kind);
+        exploded_where = el.as_node().is_some_and(|w| w.kind() == SyntaxKind::WHERE_CLAUSE && types::where_explodes(w));
         match &el {
             NodeOrToken::Node(child) => node(p, child),
             NodeOrToken::Token(t) => p.token(t.text()),
@@ -112,9 +151,36 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             start_lines = p.lines();
         }
         // Attributes on items/statements get their own line; on a closure
-        // (an expression, often inside an argument list) they stay inline.
-        if matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) && n.kind() != SyntaxKind::CLOSURE_EXPR {
+        // (an expression, often inside an argument list) they stay inline,
+        // as on a field of a one-line field list.
+        if matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) && !attrs_inline(n) {
             p.newline();
         }
     }
+}
+
+fn attrs_inline(n: &SyntaxNode) -> bool {
+    match n.kind() {
+        SyntaxKind::CLOSURE_EXPR => true,
+        SyntaxKind::RECORD_FIELD | SyntaxKind::TUPLE_FIELD | SyntaxKind::VARIANT => lists::field_attrs_inline(n),
+        _ => false,
+    }
+}
+
+thread_local! {
+    /// Which tree is being printed: 0 for the file, others for macro
+    /// contents parsed separately. Per-file caches key on it, since ranges
+    /// in different trees overlap.
+    static TREE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+pub(crate) fn tree_id() -> u32 {
+    TREE.get()
+}
+
+pub(crate) fn with_tree<R>(id: u32, f: impl FnOnce() -> R) -> R {
+    let outer = TREE.replace(id);
+    let result = f();
+    TREE.set(outer);
+    result
 }

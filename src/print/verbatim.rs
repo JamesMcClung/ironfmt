@@ -22,7 +22,7 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
 }
 
 /// Indentation width of the source line containing `tok`.
-fn line_indent(tok: Option<SyntaxToken>) -> usize {
+pub(crate) fn line_indent(tok: Option<SyntaxToken>) -> usize {
     let mut cur = tok.and_then(|t| t.prev_token());
     while let Some(t) = cur {
         let prev = t.prev_token();

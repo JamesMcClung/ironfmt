@@ -1,6 +1,6 @@
 fn f() {
-    let x: Vec<
-          u8> = a.b(
+    let x: m!(
+          u8) = a.b(
         c,
     );
 }

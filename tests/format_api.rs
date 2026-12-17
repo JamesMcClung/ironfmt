@@ -37,3 +37,37 @@ fn deeply_nested_one_line_blocks_format_quickly() {
     assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
     assert_eq!(out, src);
 }
+
+#[test]
+fn many_attributed_fields_format_quickly() {
+    // Whether a field's attributes stay inline depends on its whole list;
+    // deciding that per field was quadratic (20k variants: minutes).
+    let mut src = String::from("enum E {\n");
+    for i in 0..20_000 {
+        src.push_str(&format!("    /// d\n    #[a]\n    V{i},\n"));
+    }
+    src.push_str("}\n");
+    let start = std::time::Instant::now();
+    let out = iron::format(&src).unwrap();
+    assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
+    assert_eq!(out, src);
+}
+
+#[test]
+fn many_and_nested_macros_format_quickly() {
+    // Each macro's contents are parsed separately; nested one-line checks
+    // must reuse those parses rather than re-parse at every level.
+    let mut nested = String::from("1");
+    for _ in 0..12 {
+        nested = format!("vec![|x| {{ {nested} }}]");
+    }
+    let mut src = format!("fn f() {{\n    let v = {nested};\n");
+    for i in 0..10_000 {
+        src.push_str(&format!("    println!(\"{{}}\", {i});\n"));
+    }
+    src.push_str("}\n");
+    let start = std::time::Instant::now();
+    let out = iron::format(&src).unwrap();
+    assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
+    assert_eq!(out, src);
+}
