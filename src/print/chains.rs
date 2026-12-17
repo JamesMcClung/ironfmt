@@ -93,6 +93,12 @@ pub(crate) fn chain(p: &mut Printer, n: &SyntaxNode) {
                             p.space();
                         }
                         p.token(".");
+                        if t.prev_token().is_some_and(|i| i.kind() == SyntaxKind::INT_NUMBER)
+                            && t.next_token().is_some_and(|w| w.kind() == SyntaxKind::WHITESPACE)
+                        {
+                            // `x.0. 0`: without the space, `0.0` lexes as a float.
+                            p.space();
+                        }
                     }
                     _ => p.token(t.text()),
                 },
