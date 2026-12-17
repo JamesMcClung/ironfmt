@@ -5,6 +5,7 @@ mod blocks;
 mod chains;
 mod items;
 mod lists;
+mod matches;
 mod ops;
 mod trivia;
 mod verbatim;
@@ -14,6 +15,7 @@ use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxKind, SyntaxNode};
 use crate::printer::Printer;
 
 pub(crate) fn print_file(file: &SourceFile) -> String {
+    blocks::reset_cache();
     let mut p = Printer::new();
     items::source_file(&mut p, file.syntax());
     p.finish()
@@ -22,10 +24,20 @@ pub(crate) fn print_file(file: &SourceFile) -> String {
 pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
     match n.kind() {
         SyntaxKind::FN => items::fn_(p, n),
-        SyntaxKind::BLOCK_EXPR | SyntaxKind::RET_TYPE | SyntaxKind::CLOSURE_EXPR => spaced(p, n, &[]),
+        SyntaxKind::BLOCK_EXPR
+        | SyntaxKind::RET_TYPE
+        | SyntaxKind::CLOSURE_EXPR
+        | SyntaxKind::IF_EXPR
+        | SyntaxKind::WHILE_EXPR
+        | SyntaxKind::LET_EXPR
+        | SyntaxKind::MATCH_EXPR
+        | SyntaxKind::MATCH_GUARD => spaced(p, n, &[]),
         SyntaxKind::ARG_LIST | SyntaxKind::PARAM_LIST => lists::comma_list(p, n),
         kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::BIN_EXPR => ops::binary(p, n),
+        SyntaxKind::MATCH_ARM_LIST => blocks::stmt_list(p, n),
+        SyntaxKind::MATCH_ARM => matches::arm(p, n),
+        SyntaxKind::OR_PAT => ops::or_pat(p, n),
         SyntaxKind::STMT_LIST => blocks::stmt_list(p, n),
         SyntaxKind::LET_STMT => blocks::let_stmt(p, n),
         SyntaxKind::EXPR_STMT => blocks::expr_stmt(p, n),
@@ -46,6 +58,7 @@ const KEEP_BREAK_BEFORE: &[SyntaxKind] =
 fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
     let mut first = true;
     let mut prev = None;
+    let mut start_lines = 0;
     for el in n.children_with_tokens() {
         let kind = el.kind();
         match &el {
@@ -57,7 +70,16 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             _ => {}
         }
         let keep_break = KEEP_BREAK_BEFORE.contains(&kind) || prev == Some(SyntaxKind::WHERE_CLAUSE);
-        if !first && keep_break && trivia::newlines_before(&el) > 0 {
+        // rustfmt 2024: after a condition/scrutinee spanning lines, `{` starts
+        // its own line — unless the last line is only closers (`) {`).
+        let brace_after_long_condition = matches!(
+            (n.kind(), kind),
+            (SyntaxKind::IF_EXPR | SyntaxKind::WHILE_EXPR, SyntaxKind::BLOCK_EXPR)
+                | (SyntaxKind::MATCH_EXPR, SyntaxKind::MATCH_ARM_LIST)
+        ) && prev != Some(SyntaxKind::ELSE_KW)
+            && p.lines() > start_lines
+            && !p.line_is_only_closers();
+        if brace_after_long_condition || (!first && keep_break && trivia::newlines_before(&el) > 0) {
             p.newline();
         } else if !first && !tight.contains(&kind) {
             p.space();
@@ -67,6 +89,10 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
         match &el {
             NodeOrToken::Node(child) => node(p, child),
             NodeOrToken::Token(t) => p.token(t.text()),
+        }
+        if matches!(kind, SyntaxKind::IF_KW | SyntaxKind::WHILE_KW | SyntaxKind::MATCH_KW) {
+            // The condition starts here; lines before don't count.
+            start_lines = p.lines();
         }
         // Attributes on items/statements get their own line; on a closure
         // (an expression, often inside an argument list) they stay inline.
