@@ -106,7 +106,7 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
             NodeOrToken::Node(item) => {
                 if after_dot2 {
                     after_dot2 = false;
-                } else if explode && starts_with_trailing_comment(item) {
+                } else if explode && trivia::starts_with_trailing_comment(item) {
                     // The parser attaches `a, // c` to the next item; the
                     // comment stays on the line it trails.
                 } else if explode && FIELD_LISTS.contains(&n.kind()) {
@@ -205,10 +205,4 @@ fn attr_then_break(item: &SyntaxNode) -> bool {
                 .and_then(|t| t.next_token())
                 .is_some_and(|t| t.kind() == SyntaxKind::WHITESPACE && t.text().contains('\n'))
         })
-}
-
-/// Whether an item's first token is a comment on the previous item's line.
-fn starts_with_trailing_comment(item: &SyntaxNode) -> bool {
-    item.first_token()
-        .is_some_and(|t| t.kind() == SyntaxKind::COMMENT && trivia::newlines_before(&t.into()) == 0)
 }

@@ -60,9 +60,12 @@ pub(crate) fn expr_stmt(p: &mut Printer, n: &SyntaxNode) {
     spaced(p, n, &[SyntaxKind::SEMICOLON]);
 }
 
-/// Line break before a statement: no blank line directly after `{`.
+/// Line break before a statement: no blank line directly after `{`, none
+/// before a comment that trails the previous line.
 fn line_before(p: &mut Printer, el: &SyntaxElement, first: &mut bool) {
-    if *first {
+    if el.as_node().is_some_and(trivia::starts_with_trailing_comment) {
+        // `x; // c` is attached to the next item; the comment stays put.
+    } else if *first {
         p.newline();
     } else {
         trivia::separator(p, el);

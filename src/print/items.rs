@@ -9,7 +9,9 @@ pub(crate) fn source_file(p: &mut Printer, file: &SyntaxNode) {
     for el in file.children_with_tokens() {
         match &el {
             ra_ap_syntax::NodeOrToken::Node(n) => {
-                trivia::separator(p, &el);
+                if !trivia::starts_with_trailing_comment(n) {
+                    trivia::separator(p, &el);
+                }
                 node(p, n);
             }
             ra_ap_syntax::NodeOrToken::Token(t) => match t.kind() {

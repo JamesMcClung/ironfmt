@@ -1,6 +1,6 @@
 //! Comments and the layout signals read from source whitespace.
 
-use ra_ap_syntax::{SyntaxElement, SyntaxKind, SyntaxToken};
+use ra_ap_syntax::{SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken};
 
 use crate::printer::Printer;
 
@@ -59,3 +59,10 @@ fn is_leading(tok: &SyntaxToken) -> bool {
     before_is_trivia && something_after
 }
 
+/// Whether a node's first token is a comment on the previous line's end
+/// (`a, // c` or `x; // c`, attached by the parser to the next node).
+pub(crate) fn starts_with_trailing_comment(n: &SyntaxNode) -> bool {
+    n.first_token().is_some_and(|t| {
+        t.kind() == SyntaxKind::COMMENT && t.prev_token().is_some() && newlines_before(&t.into()) == 0
+    })
+}
