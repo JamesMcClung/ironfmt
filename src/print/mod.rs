@@ -16,6 +16,7 @@ use crate::printer::Printer;
 
 pub(crate) fn print_file(file: &SourceFile) -> String {
     blocks::reset_cache();
+    lists::reset_cache();
     let mut p = Printer::new();
     items::source_file(&mut p, file.syntax());
     p.finish()

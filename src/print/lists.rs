@@ -54,13 +54,29 @@ fn delimiters(elements: &[SyntaxElement]) -> Option<(usize, usize)> {
 
 /// Whether a field's attributes stay on its line: only inside a field list
 /// that doesn't explode.
+/// Cached per list (keyed by its range): deciding per field is quadratic.
 pub(crate) fn field_attrs_inline(field: &SyntaxNode) -> bool {
     let Some(list) = field.parent() else { return false };
+    let key = list.text_range();
+    if let Some(inline) = INLINE_CACHE.with(|c| c.borrow().get(&key).copied()) {
+        return inline;
+    }
     let elements: Vec<SyntaxElement> = list.children_with_tokens().collect();
-    match delimiters(&elements) {
+    let inline = match delimiters(&elements) {
         Some((open_at, close_at)) => !explodes(&list, &elements[open_at + 1..close_at]),
         None => false,
-    }
+    };
+    INLINE_CACHE.with(|c| c.borrow_mut().insert(key, inline));
+    inline
+}
+
+thread_local! {
+    static INLINE_CACHE: std::cell::RefCell<std::collections::HashMap<ra_ap_syntax::TextRange, bool>> =
+        Default::default();
+}
+
+pub(crate) fn reset_cache() {
+    INLINE_CACHE.with(|c| c.borrow_mut().clear());
 }
 
 pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
