@@ -4,6 +4,7 @@
 mod blocks;
 mod chains;
 mod items;
+mod lex;
 mod lists;
 mod macros;
 mod matches;
