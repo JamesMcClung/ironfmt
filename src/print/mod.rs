@@ -37,7 +37,19 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::BREAK_EXPR
         | SyntaxKind::CONTINUE_EXPR
         | SyntaxKind::RETURN_EXPR => spaced(p, n, &[]),
-        SyntaxKind::ARG_LIST | SyntaxKind::PARAM_LIST => lists::comma_list(p, n),
+        SyntaxKind::ARG_LIST
+        | SyntaxKind::PARAM_LIST
+        | SyntaxKind::TUPLE_EXPR
+        | SyntaxKind::ARRAY_EXPR
+        | SyntaxKind::TUPLE_PAT
+        | SyntaxKind::SLICE_PAT
+        | SyntaxKind::TUPLE_STRUCT_PAT
+        | SyntaxKind::RECORD_EXPR_FIELD_LIST
+        | SyntaxKind::RECORD_PAT_FIELD_LIST
+        | SyntaxKind::GENERIC_PARAM_LIST
+        | SyntaxKind::GENERIC_ARG_LIST
+        | SyntaxKind::TUPLE_TYPE => lists::comma_list(p, n),
+        SyntaxKind::RECORD_EXPR | SyntaxKind::RECORD_PAT => spaced(p, n, &[]),
         kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::BIN_EXPR => ops::binary(p, n),
         SyntaxKind::MATCH_ARM_LIST => blocks::stmt_list(p, n),
