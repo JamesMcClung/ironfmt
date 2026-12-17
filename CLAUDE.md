@@ -56,7 +56,7 @@ README.md for the tenets.
   list explodes it without adding a trailing comma.
 - Comma lists find their delimiters by kind (`lists::OPENERS`/`CLOSERS`);
   1-tuples' required comma isn't a signal; record lists with `..base`/`..`
-  explode iff the author broke a line inside; one-line record lists are
+  explode iff the author broke a line between items; one-line record lists are
   padded `S { a }`.
 - The author's line breaks before `else` in let-else, and around `where`
   clauses, are kept (`KEEP_BREAK_BEFORE` in `print/mod.rs`).
