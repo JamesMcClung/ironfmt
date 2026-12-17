@@ -1,6 +1,6 @@
 fn f() {
     foo(r"
- a", |x| loop {
+ a", |x| m! {
         f();
     });
 }

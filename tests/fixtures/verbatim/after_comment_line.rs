@@ -1,6 +1,6 @@
 fn f() {
     let x = /* a
-   b */ loop {
+   b */ m! {
         f();
     };
 }

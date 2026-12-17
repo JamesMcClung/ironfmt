@@ -31,7 +31,12 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::WHILE_EXPR
         | SyntaxKind::LET_EXPR
         | SyntaxKind::MATCH_EXPR
-        | SyntaxKind::MATCH_GUARD => spaced(p, n, &[]),
+        | SyntaxKind::MATCH_GUARD
+        | SyntaxKind::LOOP_EXPR
+        | SyntaxKind::FOR_EXPR
+        | SyntaxKind::BREAK_EXPR
+        | SyntaxKind::CONTINUE_EXPR
+        | SyntaxKind::RETURN_EXPR => spaced(p, n, &[]),
         SyntaxKind::ARG_LIST | SyntaxKind::PARAM_LIST => lists::comma_list(p, n),
         kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::BIN_EXPR => ops::binary(p, n),
@@ -74,7 +79,7 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
         // its own line — unless the last line is only closers (`) {`).
         let brace_after_long_condition = matches!(
             (n.kind(), kind),
-            (SyntaxKind::IF_EXPR | SyntaxKind::WHILE_EXPR, SyntaxKind::BLOCK_EXPR)
+            (SyntaxKind::IF_EXPR | SyntaxKind::WHILE_EXPR | SyntaxKind::FOR_EXPR, SyntaxKind::BLOCK_EXPR)
                 | (SyntaxKind::MATCH_EXPR, SyntaxKind::MATCH_ARM_LIST)
         ) && prev != Some(SyntaxKind::ELSE_KW)
             && p.lines() > start_lines
@@ -90,7 +95,7 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             NodeOrToken::Node(child) => node(p, child),
             NodeOrToken::Token(t) => p.token(t.text()),
         }
-        if matches!(kind, SyntaxKind::IF_KW | SyntaxKind::WHILE_KW | SyntaxKind::MATCH_KW) {
+        if matches!(kind, SyntaxKind::IF_KW | SyntaxKind::WHILE_KW | SyntaxKind::FOR_KW | SyntaxKind::MATCH_KW) {
             // The condition starts here; lines before don't count.
             start_lines = p.lines();
         }

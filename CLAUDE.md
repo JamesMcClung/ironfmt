@@ -73,5 +73,6 @@ README.md for the tenets.
 - Match: arms one per line; commas after arms are never added or removed;
   a break after `=>` is kept. Or-patterns explode like operator chains but
   without the extra indent (rustfmt), so a leading `|` lines up.
-- Verbatim-drift fixtures need a construct that is still verbatim (`loop`
-  today) — update them when that construct gets a printer.
+- Verbatim-drift fixtures use a custom macro body (`m! { … }`), which is
+  verbatim permanently — use the same trick for any test of the fallback.
+- Loops: bodies always explode; `for` iterators share the if/while `{` rule.
