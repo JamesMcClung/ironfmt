@@ -122,6 +122,7 @@ fn print_tight(p: &mut Printer, elements: &[SyntaxElement]) {
     for el in elements {
         match el {
             NodeOrToken::Node(child) => node(p, child),
+            NodeOrToken::Token(t) if t.kind() == SyntaxKind::COMMENT => trivia::comment(p, t),
             NodeOrToken::Token(t) if t.kind().is_trivia() => {}
             NodeOrToken::Token(t) => p.token(t.text()),
         }
