@@ -8,6 +8,7 @@ mod lists;
 mod matches;
 mod ops;
 mod trivia;
+mod types;
 mod verbatim;
 
 use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxKind, SyntaxNode};
@@ -69,6 +70,10 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::TUPLE_FIELD
         | SyntaxKind::VARIANT => items::item(p, n),
         SyntaxKind::USE_TREE => items::use_tree(p, n),
+        kind if types::KINDS.contains(&kind) => types::glued(p, n),
+        SyntaxKind::TYPE_BOUND_LIST => types::bounds(p, n),
+        SyntaxKind::WHERE_CLAUSE => types::where_clause(p, n),
+        SyntaxKind::PARENTHESIZED_ARG_LIST => lists::comma_list(p, n),
         SyntaxKind::ITEM_LIST | SyntaxKind::ASSOC_ITEM_LIST | SyntaxKind::EXTERN_ITEM_LIST => {
             blocks::stmt_list(p, n)
         }
@@ -98,6 +103,7 @@ const KEEP_BREAK_BEFORE: &[SyntaxKind] =
 fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
     let mut first = true;
     let mut prev = None;
+    let mut exploded_where = false;
     let mut start_lines = 0;
     for el in n.children_with_tokens() {
         let kind = el.kind();
@@ -119,13 +125,19 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
         ) && prev != Some(SyntaxKind::ELSE_KW)
             && p.lines() > start_lines
             && !p.line_is_only_closers();
-        if brace_after_long_condition || (!first && keep_break && trivia::newlines_before(&el) > 0) {
+        // After an exploded `where` clause, `{` starts its own line.
+        let brace_after_where = exploded_where && kind != SyntaxKind::SEMICOLON;
+        if brace_after_long_condition
+            || brace_after_where
+            || (!first && keep_break && trivia::newlines_before(&el) > 0)
+        {
             p.newline();
         } else if !first && !tight.contains(&kind) && !(n.kind() == SyntaxKind::IMPL && prev == Some(SyntaxKind::BANG)) {
             p.space();
         }
         first = false;
         prev = Some(kind);
+        exploded_where = el.as_node().is_some_and(|w| w.kind() == SyntaxKind::WHERE_CLAUSE && types::where_explodes(w));
         match &el {
             NodeOrToken::Node(child) => node(p, child),
             NodeOrToken::Token(t) => p.token(t.text()),

@@ -31,7 +31,7 @@ pub(crate) fn or_pat(p: &mut Printer, n: &SyntaxNode) {
 /// Print operands separated by operators: joined with single spaces, or
 /// exploded with each operator starting a line (one level in from the line
 /// the first operand starts on, if `indent`).
-fn print_group(p: &mut Printer, elements: Vec<SyntaxElement>, explode: bool, indent: bool) {
+pub(crate) fn print_group(p: &mut Printer, elements: Vec<SyntaxElement>, explode: bool, indent: bool) {
     let start_line = p.line_indent();
     let mut open = None;
     let mut first_operand = true;
