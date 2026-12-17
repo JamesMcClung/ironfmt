@@ -91,3 +91,11 @@ README.md for the tenets.
   its line (lists, blocks, item bodies, the file).
 - A blank line after a comment is kept only when the comment leads an item
   or field (`trivia::is_leading`), never before `}` or inside chains.
+- Types/paths/bounds/where (`print/types.rs`): tight around `::`, `<>`,
+  `[]`, `()`; an author's space that keeps two tokens apart (`& &T`,
+  `x.0 .0`) is kept. Bounds explode like op chains; `where` explodes on a
+  trailing comma, comment or break after `where`, then `{` gets its own line.
+- Standard macros (`print/macros.rs`, fixed list) parse their contents in a
+  separate tree (indented like the original line, text must match exactly).
+  Per-file caches key on `print::tree_id()` because ranges overlap across
+  trees. Use a custom macro (`m!(…)`) for anything meant to stay verbatim.
