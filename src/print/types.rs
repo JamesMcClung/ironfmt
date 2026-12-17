@@ -31,11 +31,25 @@ pub(crate) const KINDS: &[SyntaxKind] = &[
     SyntaxKind::WHERE_PRED,
     SyntaxKind::PARAM,
     SyntaxKind::SELF_PARAM,
+    // Expressions and patterns with the same spacing rules.
+    SyntaxKind::REF_EXPR,
+    SyntaxKind::PREFIX_EXPR,
+    SyntaxKind::RANGE_EXPR,
+    SyntaxKind::REF_PAT,
+    SyntaxKind::PAREN_PAT,
+    SyntaxKind::PATH_PAT,
+    SyntaxKind::RANGE_PAT,
+    SyntaxKind::LITERAL_PAT,
 ];
+
+/// Printed with no spaces at all (`-1`, `!x`, `a..b`, `1..=5`).
+const TIGHT: &[SyntaxKind] =
+    &[SyntaxKind::PREFIX_EXPR, SyntaxKind::RANGE_EXPR, SyntaxKind::RANGE_PAT, SyntaxKind::LITERAL_PAT];
 
 /// No space after these.
 const GLUE_AFTER: &[SyntaxKind] = &[
     SyntaxKind::AMP,
+    SyntaxKind::AMP2,
     SyntaxKind::STAR,
     SyntaxKind::L_BRACK,
     SyntaxKind::L_PAREN,
@@ -96,6 +110,7 @@ fn space_between(parent: SyntaxKind, prev: &SyntaxElement, next: &SyntaxElement)
             prev.kind() == SyntaxKind::AS_KW
                 || matches!(next.kind(), SyntaxKind::AS_KW | SyntaxKind::RET_TYPE)
         }
+        kind if TIGHT.contains(&kind) => false,
         _ => !GLUE_AFTER.contains(&prev.kind()) && !GLUE_BEFORE.contains(&next.kind()),
     };
     wanted || lex::would_merge(prev, next)

@@ -81,7 +81,7 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxNode> {
     let block = n.parent().filter(|b| b.kind() == SyntaxKind::BLOCK_EXPR)?;
     let owner = block.parent()?;
     match owner.kind() {
-        SyntaxKind::CLOSURE_EXPR | SyntaxKind::MATCH_ARM => {
+        SyntaxKind::CLOSURE_EXPR | SyntaxKind::MATCH_ARM | SyntaxKind::LET_ELSE => {
             if n.text().contains_char('\n') {
                 return None;
             }
