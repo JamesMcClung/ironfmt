@@ -17,8 +17,8 @@ pub(crate) fn newlines_before(el: &SyntaxElement) -> usize {
 }
 
 /// Emit a comment where the author put it: on its own line if it started
-/// one, otherwise after a space; likewise after it. A line comment always
-/// ends its line.
+/// one, otherwise after a space; likewise after it (keeping one blank line).
+/// A line comment always ends its line.
 pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
     match newlines_before(&tok.clone().into()) {
         0 => p.space(),
@@ -26,10 +26,13 @@ pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
         _ => p.blank_line(),
     }
     p.raw(tok.text());
-    let line_break_after = tok
+    let newlines_after = tok
         .next_token()
-        .is_some_and(|t| t.kind() == SyntaxKind::WHITESPACE && t.text().contains('\n'));
-    if tok.text().starts_with("//") || line_break_after {
+        .filter(|t| t.kind() == SyntaxKind::WHITESPACE)
+        .map_or(0, |t| t.text().matches('\n').count());
+    if newlines_after > 1 {
+        p.blank_line();
+    } else if tok.text().starts_with("//") || newlines_after == 1 {
         p.newline();
     } else {
         p.space();

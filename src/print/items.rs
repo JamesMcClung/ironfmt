@@ -29,5 +29,24 @@ pub(crate) fn source_file(p: &mut Printer, file: &SyntaxNode) {
 /// Attributes and doc comments on their own lines, then the signature with
 /// single spaces (none before the parameter or generic parameter list).
 pub(crate) fn fn_(p: &mut Printer, n: &SyntaxNode) {
-    spaced(p, n, &[SyntaxKind::PARAM_LIST, SyntaxKind::GENERIC_PARAM_LIST]);
+    spaced(p, n, &[SyntaxKind::PARAM_LIST, SyntaxKind::GENERIC_PARAM_LIST, SyntaxKind::SEMICOLON]);
+}
+
+/// Items, fields and variants: single spaces, none before generic parameter
+/// lists, tuple fields, `:` or `;` (`struct S<T>(u8);`, `const X: u8 = 1;`).
+pub(crate) fn item(p: &mut Printer, n: &SyntaxNode) {
+    spaced(
+        p,
+        n,
+        &[SyntaxKind::GENERIC_PARAM_LIST, SyntaxKind::TUPLE_FIELD_LIST, SyntaxKind::COLON, SyntaxKind::SEMICOLON],
+    );
+}
+
+/// `a::{b, c}`, `::x::*`: tight, except around `as` renames.
+pub(crate) fn use_tree(p: &mut Printer, n: &SyntaxNode) {
+    spaced(
+        p,
+        n,
+        &[SyntaxKind::COLON2, SyntaxKind::PATH, SyntaxKind::USE_TREE_LIST, SyntaxKind::STAR],
+    );
 }

@@ -48,7 +48,29 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::RECORD_PAT_FIELD_LIST
         | SyntaxKind::GENERIC_PARAM_LIST
         | SyntaxKind::GENERIC_ARG_LIST
-        | SyntaxKind::TUPLE_TYPE => lists::comma_list(p, n),
+        | SyntaxKind::TUPLE_TYPE
+        | SyntaxKind::RECORD_FIELD_LIST
+        | SyntaxKind::TUPLE_FIELD_LIST
+        | SyntaxKind::VARIANT_LIST
+        | SyntaxKind::USE_TREE_LIST => lists::comma_list(p, n),
+        SyntaxKind::STRUCT
+        | SyntaxKind::ENUM
+        | SyntaxKind::UNION
+        | SyntaxKind::IMPL
+        | SyntaxKind::TRAIT
+        | SyntaxKind::MODULE
+        | SyntaxKind::EXTERN_BLOCK
+        | SyntaxKind::USE
+        | SyntaxKind::CONST
+        | SyntaxKind::STATIC
+        | SyntaxKind::TYPE_ALIAS
+        | SyntaxKind::RECORD_FIELD
+        | SyntaxKind::TUPLE_FIELD
+        | SyntaxKind::VARIANT => items::item(p, n),
+        SyntaxKind::USE_TREE => items::use_tree(p, n),
+        SyntaxKind::ITEM_LIST | SyntaxKind::ASSOC_ITEM_LIST | SyntaxKind::EXTERN_ITEM_LIST => {
+            blocks::stmt_list(p, n)
+        }
         SyntaxKind::RECORD_EXPR | SyntaxKind::RECORD_PAT => spaced(p, n, &[]),
         kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::BIN_EXPR => ops::binary(p, n),
@@ -98,7 +120,7 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             && !p.line_is_only_closers();
         if brace_after_long_condition || (!first && keep_break && trivia::newlines_before(&el) > 0) {
             p.newline();
-        } else if !first && !tight.contains(&kind) {
+        } else if !first && !tight.contains(&kind) && !(n.kind() == SyntaxKind::IMPL && prev == Some(SyntaxKind::BANG)) {
             p.space();
         }
         first = false;
@@ -112,9 +134,18 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
             start_lines = p.lines();
         }
         // Attributes on items/statements get their own line; on a closure
-        // (an expression, often inside an argument list) they stay inline.
-        if matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) && n.kind() != SyntaxKind::CLOSURE_EXPR {
+        // (an expression, often inside an argument list) they stay inline,
+        // as on a field of a one-line field list.
+        if matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) && !attrs_inline(n) {
             p.newline();
         }
+    }
+}
+
+fn attrs_inline(n: &SyntaxNode) -> bool {
+    match n.kind() {
+        SyntaxKind::CLOSURE_EXPR => true,
+        SyntaxKind::RECORD_FIELD | SyntaxKind::TUPLE_FIELD | SyntaxKind::VARIANT => lists::field_attrs_inline(n),
+        _ => false,
     }
 }

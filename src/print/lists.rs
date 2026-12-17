@@ -27,19 +27,47 @@ const TUPLES: &[SyntaxKind] = &[SyntaxKind::TUPLE_EXPR, SyntaxKind::TUPLE_PAT, S
 
 /// Brace-delimited lists that are padded on one line (`S { a, b }`) and may
 /// end in `..base` / `..`, after which no trailing comma is allowed.
-const RECORDS: &[SyntaxKind] = &[SyntaxKind::RECORD_EXPR_FIELD_LIST, SyntaxKind::RECORD_PAT_FIELD_LIST];
+const RECORDS: &[SyntaxKind] = &[
+    SyntaxKind::RECORD_EXPR_FIELD_LIST,
+    SyntaxKind::RECORD_PAT_FIELD_LIST,
+    SyntaxKind::RECORD_FIELD_LIST,
+    SyntaxKind::VARIANT_LIST,
+];
 
-pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
-    let elements: Vec<SyntaxElement> = n.children_with_tokens().collect();
+/// Field and variant lists of item definitions: an attribute the author
+/// followed with a line break explodes the list (a field's attributes go on
+/// their own lines iff the list explodes; see `field_attrs_inline`).
+const FIELD_LISTS: &[SyntaxKind] = &[SyntaxKind::RECORD_FIELD_LIST, SyntaxKind::TUPLE_FIELD_LIST, SyntaxKind::VARIANT_LIST];
+
+/// Indices of the open and close delimiters; the close index is
+/// `elements.len()` if there is none (parse errors).
+fn delimiters(elements: &[SyntaxElement]) -> Option<(usize, usize)> {
     let is_token_of = |el: &SyntaxElement, kinds: &[SyntaxKind]| el.as_token().is_some_and(|t| kinds.contains(&t.kind()));
-    let Some(open_at) = elements.iter().position(|el| is_token_of(el, OPENERS)) else {
-        return super::verbatim::node(p, n);
-    };
+    let open_at = elements.iter().position(|el| is_token_of(el, OPENERS))?;
     let close_at = elements
         .iter()
         .rposition(|el| is_token_of(el, CLOSERS))
         .filter(|&i| i > open_at)
         .unwrap_or(elements.len());
+    Some((open_at, close_at))
+}
+
+/// Whether a field's attributes stay on its line: only inside a field list
+/// that doesn't explode.
+pub(crate) fn field_attrs_inline(field: &SyntaxNode) -> bool {
+    let Some(list) = field.parent() else { return false };
+    let elements: Vec<SyntaxElement> = list.children_with_tokens().collect();
+    match delimiters(&elements) {
+        Some((open_at, close_at)) => !explodes(&list, &elements[open_at + 1..close_at]),
+        None => false,
+    }
+}
+
+pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
+    let elements: Vec<SyntaxElement> = n.children_with_tokens().collect();
+    let Some((open_at, close_at)) = delimiters(&elements) else {
+        return super::verbatim::node(p, n);
+    };
     let inner = &elements[open_at + 1..close_at];
     let explode = explodes(n, inner);
     let empty = inner.iter().all(|el| el.kind() == SyntaxKind::WHITESPACE);
@@ -62,6 +90,11 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
             NodeOrToken::Node(item) => {
                 if after_dot2 {
                     after_dot2 = false;
+                } else if explode && starts_with_trailing_comment(item) {
+                    // The parser attaches `a, // c` to the next item; the
+                    // comment stays on the line it trails.
+                } else if explode && FIELD_LISTS.contains(&n.kind()) {
+                    trivia::separator(p, el);
                 } else if explode {
                     p.newline();
                 } else if after_comma {
@@ -133,6 +166,9 @@ fn explodes(n: &SyntaxNode, inner: &[SyntaxElement]) -> bool {
     if inner.iter().any(|el| el.kind() == SyntaxKind::COMMENT) {
         return true;
     }
+    if FIELD_LISTS.contains(&n.kind()) && inner.iter().filter_map(|el| el.as_node()).any(attr_then_break) {
+        return true;
+    }
     let has_rest = inner.iter().any(|el| matches!(el.kind(), SyntaxKind::DOT2 | SyntaxKind::REST_PAT));
     if RECORDS.contains(&n.kind()) && has_rest {
         return inner.iter().any(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
@@ -140,4 +176,23 @@ fn explodes(n: &SyntaxNode, inner: &[SyntaxElement]) -> bool {
     let trailing_comma = inner.iter().filter(|el| !el.kind().is_trivia()).last().is_some_and(|el| el.kind() == SyntaxKind::COMMA);
     let items = inner.iter().filter(|el| el.as_node().is_some()).count();
     trailing_comma && !(TUPLES.contains(&n.kind()) && items == 1)
+}
+
+/// Whether an item has an attribute or doc comment the author followed with
+/// a line break.
+fn attr_then_break(item: &SyntaxNode) -> bool {
+    item.children_with_tokens()
+        .filter(|el| matches!(el.kind(), SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT))
+        .any(|el| {
+            el.as_node()
+                .and_then(|n| n.last_token())
+                .and_then(|t| t.next_token())
+                .is_some_and(|t| t.kind() == SyntaxKind::WHITESPACE && t.text().contains('\n'))
+        })
+}
+
+/// Whether an item's first token is a comment on the previous item's line.
+fn starts_with_trailing_comment(item: &SyntaxNode) -> bool {
+    item.first_token()
+        .is_some_and(|t| t.kind() == SyntaxKind::COMMENT && trivia::newlines_before(&t.into()) == 0)
 }
