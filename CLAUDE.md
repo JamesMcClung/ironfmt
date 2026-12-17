@@ -36,6 +36,12 @@ README.md for the tenets.
   width-dependent examples there (e.g. short exploded lists, which rustfmt
   collapses).
 
+## Tooling gotchas
+
+- macOS has no `timeout`; a `timeout 60 cargo test …` "red" run silently
+  never runs the test. Use `perl -e 'alarm 60; exec @ARGV' cargo test …`
+  (note: the alarm kills cargo, not the test binary — `pkill` it after).
+
 ## ra_ap_syntax gotchas
 
 - The `SHEBANG` token includes its trailing `\n`.
@@ -65,6 +71,7 @@ README.md for the tenets.
   if/else chain decides as a whole. After a multi-line if/while condition,
   `{` starts its own line (rustfmt 2024).
 - Match: arms one per line; commas after arms are never added or removed;
-  a break after `=>` is kept. Or-patterns follow the operator-chain rule.
+  a break after `=>` is kept. Or-patterns explode like operator chains but
+  without the extra indent (rustfmt), so a leading `|` lines up.
 - Verbatim-drift fixtures need a construct that is still verbatim (`loop`
   today) — update them when that construct gets a printer.
