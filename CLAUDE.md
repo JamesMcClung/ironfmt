@@ -82,3 +82,10 @@ README.md for the tenets.
 - Verbatim-drift fixtures use a custom macro body (`m! { … }`), which is
   verbatim permanently — use the same trick for any test of the fallback.
 - Loops: bodies always explode; `for` iterators share the if/while `{` rule.
+- Items (`items::item`, `use_tree`): struct/enum/union field lists and `use`
+  groups follow the comma rule (`use a::{b, c}` unpadded); impl/trait/mod/
+  extern bodies go through `blocks::stmt_list`. Field attributes stay inline
+  iff the field list is one line; an attribute followed by a break explodes it.
+- The parser attaches a trailing `a, // c` comment to the *next* list item
+  (fields/variants); `lists::starts_with_trailing_comment` keeps it in place.
+- A comment followed by a blank line keeps it (`trivia::comment`).
