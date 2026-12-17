@@ -44,7 +44,14 @@ pub(crate) fn call(p: &mut Printer, n: &SyntaxNode) {
             NodeOrToken::Token(t) if t.kind() == SyntaxKind::COMMENT => trivia::comment(p, t),
             NodeOrToken::Token(t) => p.token(t.text()),
             NodeOrToken::Node(tt) if tt.kind() == SyntaxKind::TOKEN_TREE => with_tree(id, || node(p, &args)),
-            NodeOrToken::Node(child) => node(p, child),
+            NodeOrToken::Node(child) => {
+                node(p, child);
+                // An item-level macro's attributes and doc comments get
+                // their own lines, as on any item.
+                if matches!(child.kind(), SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) {
+                    p.newline();
+                }
+            }
         }
     }
 }
