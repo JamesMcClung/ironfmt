@@ -86,6 +86,8 @@ README.md for the tenets.
   groups follow the comma rule (`use a::{b, c}` unpadded); impl/trait/mod/
   extern bodies go through `blocks::stmt_list`. Field attributes stay inline
   iff the field list is one line; an attribute followed by a break explodes it.
-- The parser attaches a trailing `a, // c` comment to the *next* list item
-  (fields/variants); `lists::starts_with_trailing_comment` keeps it in place.
-- A comment followed by a blank line keeps it (`trivia::comment`).
+- The parser attaches a trailing `a, // c` / `x; // c` comment to the *next*
+  field, variant or item; `trivia::starts_with_trailing_comment` keeps it on
+  its line (lists, blocks, item bodies, the file).
+- A blank line after a comment is kept only when the comment leads an item
+  or field (`trivia::is_leading`), never before `}` or inside chains.
