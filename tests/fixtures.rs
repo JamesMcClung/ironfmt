@@ -3,9 +3,11 @@ mod support;
 use std::path::{Path, PathBuf};
 
 #[test]
-fn token_stream_ignores_trailing_commas_and_whitespace() {
-    assert_eq!(support::token_stream("f(a, b,\n)"), support::token_stream("f(a,b)"));
+fn token_stream_ignores_whitespace_only() {
+    assert_eq!(support::token_stream("f(a, b,\n)"), support::token_stream("f(a,b,)"));
     assert_ne!(support::token_stream("f(a, b)"), support::token_stream("f(a)"));
+    // Iron changes no code, so trailing commas count: `(a,)` is not `(a)`.
+    assert_ne!(support::token_stream("(a,)"), support::token_stream("(a)"));
 }
 
 #[test]

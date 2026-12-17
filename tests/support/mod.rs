@@ -12,28 +12,15 @@ fn tokens(src: &str) -> Vec<SyntaxToken> {
         .collect()
 }
 
-/// All non-trivia tokens, minus commas directly before a closing delimiter
-/// (the comma rule adds and removes those).
-/// Trailing newlines are trimmed from token text, which only affects the
-/// shebang token.
+/// All non-trivia tokens. Iron changes no code, so this must be identical
+/// between input and output. Trailing newlines are trimmed from token text,
+/// which only affects the shebang token.
 pub fn token_stream(src: &str) -> Vec<(SyntaxKind, String)> {
-    let toks: Vec<_> = tokens(src)
+    tokens(src)
         .into_iter()
         .filter(|t| !t.kind().is_trivia())
-        .collect();
-    toks.iter()
-        .enumerate()
-        .filter(|(i, t)| {
-            !(t.kind() == SyntaxKind::COMMA
-                && toks.get(i + 1).is_some_and(|n| {
-                    matches!(
-                        n.kind(),
-                        SyntaxKind::R_PAREN | SyntaxKind::R_BRACK | SyntaxKind::R_CURLY | SyntaxKind::R_ANGLE
-                    )
-                }))
-        })
         // The shebang token includes its line break, if the file has one.
-        .map(|(_, t)| (t.kind(), t.text().trim_end_matches('\n').to_string()))
+        .map(|t| (t.kind(), t.text().trim_end_matches('\n').to_string()))
         .collect()
 }
 
