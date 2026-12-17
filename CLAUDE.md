@@ -72,9 +72,11 @@ README.md for the tenets.
   author broke a line anywhere between two operands (incl. around comments), or an operand that
   is itself an operator group explodes (not through calls/parens/closures).
   Assignments are never groups.
-- One-line blocks (`blocks::one_line_body`): closure, match-arm and if/else
-  blocks written on one line with a single expression stay `{ x }`; an
-  if/else chain decides as a whole. After a multi-line if/while condition,
+- One-line blocks (`blocks::one_line_body`): a block written on one line
+  with a single expression stays `{ x }` — closures, match arms, if/else
+  (decided as a whole chain), let-else, and any operand block
+  (`let a = unsafe { *p };`, `Foo<{ N }>`). Function/loop bodies and
+  statement blocks always explode. After a multi-line if/while condition,
   `{` starts its own line (rustfmt 2024).
 - Match: arms one per line; commas after arms are never added or removed;
   a break after `=>` is kept. Or-patterns explode like operator chains but
