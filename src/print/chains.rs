@@ -86,6 +86,11 @@ pub(crate) fn chain(p: &mut Printer, n: &SyntaxNode) {
                     SyntaxKind::DOT => {
                         if trivia::newlines_before(&el) > 0 {
                             break_line(p);
+                        } else if t.prev_token().is_some_and(|w| w.kind() == SyntaxKind::WHITESPACE)
+                            && t.prev_token().and_then(|w| w.prev_token()).is_some_and(|i| i.kind() == SyntaxKind::INT_NUMBER)
+                        {
+                            // `x.0 .0`: without the space, `0.0` lexes as a float.
+                            p.space();
                         }
                         p.token(".");
                     }
