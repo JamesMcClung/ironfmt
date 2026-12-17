@@ -1,7 +1,8 @@
 //! Comma-separated lists: the trailing comma decides the layout.
 //!
-//! - trailing comma (or a comment inside) → one item per line, each followed
-//!   by a comma, delimiters on their own lines;
+//! - trailing comma (or a comment inside) → one item per line, delimiters on
+//!   their own lines; commas stay exactly as written (a comment-forced explode
+//!   leaves the last item without one);
 //! - otherwise → all on one line, no trailing comma.
 //!
 //! Items lay themselves out with the printer's current indent, so an
@@ -23,16 +24,14 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
                     p.newline();
                 }
                 node(p, item);
-                if explode {
-                    p.token(",");
-                }
             }
             NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
                 SyntaxKind::COMMENT => trivia::comment(p, t),
+                // Commas are printed exactly as written: Iron never adds one.
                 SyntaxKind::COMMA => {
+                    p.token(",");
                     if !explode {
-                        p.token(",");
                         p.space();
                     }
                 }
