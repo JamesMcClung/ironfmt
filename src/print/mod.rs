@@ -5,6 +5,7 @@ mod blocks;
 mod chains;
 mod items;
 mod lists;
+mod macros;
 mod matches;
 mod ops;
 mod trivia;
@@ -18,6 +19,7 @@ use crate::printer::Printer;
 pub(crate) fn print_file(file: &SourceFile) -> String {
     blocks::reset_cache();
     lists::reset_cache();
+    macros::reset_cache();
     let mut p = Printer::new();
     items::source_file(&mut p, file.syntax());
     p.finish()
@@ -70,6 +72,8 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::TUPLE_FIELD
         | SyntaxKind::VARIANT => items::item(p, n),
         SyntaxKind::USE_TREE => items::use_tree(p, n),
+        SyntaxKind::MACRO_CALL => macros::call(p, n),
+        SyntaxKind::MACRO_EXPR => spaced(p, n, &[]),
         kind if types::KINDS.contains(&kind) => types::glued(p, n),
         SyntaxKind::TYPE_BOUND_LIST => types::bounds(p, n),
         SyntaxKind::WHERE_CLAUSE => types::where_clause(p, n),
@@ -161,4 +165,22 @@ fn attrs_inline(n: &SyntaxNode) -> bool {
         SyntaxKind::RECORD_FIELD | SyntaxKind::TUPLE_FIELD | SyntaxKind::VARIANT => lists::field_attrs_inline(n),
         _ => false,
     }
+}
+
+thread_local! {
+    /// Which tree is being printed: 0 for the file, others for macro
+    /// contents parsed separately. Per-file caches key on it, since ranges
+    /// in different trees overlap.
+    static TREE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+pub(crate) fn tree_id() -> u32 {
+    TREE.get()
+}
+
+pub(crate) fn with_tree<R>(id: u32, f: impl FnOnce() -> R) -> R {
+    let outer = TREE.replace(id);
+    let result = f();
+    TREE.set(outer);
+    result
 }

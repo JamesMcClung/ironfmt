@@ -57,7 +57,7 @@ fn delimiters(elements: &[SyntaxElement]) -> Option<(usize, usize)> {
 /// Cached per list (keyed by its range): deciding per field is quadratic.
 pub(crate) fn field_attrs_inline(field: &SyntaxNode) -> bool {
     let Some(list) = field.parent() else { return false };
-    let key = list.text_range();
+    let key = (super::tree_id(), list.text_range());
     if let Some(inline) = INLINE_CACHE.with(|c| c.borrow().get(&key).copied()) {
         return inline;
     }
@@ -71,7 +71,7 @@ pub(crate) fn field_attrs_inline(field: &SyntaxNode) -> bool {
 }
 
 thread_local! {
-    static INLINE_CACHE: std::cell::RefCell<std::collections::HashMap<ra_ap_syntax::TextRange, bool>> =
+    static INLINE_CACHE: std::cell::RefCell<std::collections::HashMap<(u32, ra_ap_syntax::TextRange), bool>> =
         Default::default();
 }
 

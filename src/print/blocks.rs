@@ -124,7 +124,7 @@ fn single_expr(stmts: &SyntaxNode) -> Option<SyntaxNode> {
 /// block or attribute inside would break it, and the block must explode
 /// too, or the next run would see the break and explode it then).
 fn prints_on_one_line(n: &SyntaxNode) -> bool {
-    let key = (n.text_range(), n.kind());
+    let key = (super::tree_id(), n.text_range(), n.kind());
     if let Some(&known) = ONE_LINE_CACHE.with_borrow(|c| c.get(&key).copied()).as_ref() {
         return known;
     }
@@ -140,7 +140,7 @@ thread_local! {
     /// one-line checks render subtrees repeatedly; without this, nesting
     /// depth costs exponential time. Whether a node breaks doesn't depend on
     /// where it is printed, so results are reusable within one file.
-    static ONE_LINE_CACHE: std::cell::RefCell<std::collections::HashMap<(TextRange, SyntaxKind), bool>> =
+    static ONE_LINE_CACHE: std::cell::RefCell<std::collections::HashMap<(u32, TextRange, SyntaxKind), bool>> =
         Default::default();
 }
 
