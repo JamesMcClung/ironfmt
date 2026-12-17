@@ -22,7 +22,10 @@ pub(crate) fn paren(p: &mut Printer, n: &SyntaxNode) {
                 SyntaxKind::COMMENT => trivia::comment(p, t),
                 SyntaxKind::L_PAREN => {
                     p.token("(");
-                    let broken = t.next_token().is_some_and(|w| w.kind() == SyntaxKind::WHITESPACE && w.text().contains('\n'));
+                    // A break before the contents, possibly after a comment.
+                    let broken = std::iter::successors(t.next_sibling_or_token(), |el| el.next_sibling_or_token())
+                        .take_while(|el| el.kind().is_trivia())
+                        .any(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
                     if broken {
                         open = Some(p.open(p.line_indent()));
                     }
