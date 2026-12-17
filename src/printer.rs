@@ -43,11 +43,12 @@ impl Printer {
         self.out.push_str(text);
     }
 
-    /// Whether the current output line holds only closing delimiters after
-    /// its indentation (e.g. `)` or `})`).
+    /// Whether the current output line holds only closing delimiters (and
+    /// `?`) after its indentation, e.g. `)`, `})` or `})?` — rustfmt's
+    /// "extendable last line".
     pub fn line_is_only_closers(&self) -> bool {
         let line = self.out.rsplit('\n').next().unwrap_or("").trim();
-        !line.is_empty() && line.chars().all(|c| matches!(c, ')' | ']' | '}'))
+        !line.is_empty() && line.chars().all(|c| matches!(c, ')' | ']' | '}' | '?'))
     }
 
     /// Line breaks written so far (pending whitespace not included).
