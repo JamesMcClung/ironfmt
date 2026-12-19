@@ -1,6 +1,7 @@
 //! Tree walk: dispatches each syntax node to its printer. Kinds without a
 //! printer are emitted verbatim (re-indented only).
 
+mod attrs;
 mod blocks;
 mod chains;
 mod exprs;
@@ -22,12 +23,18 @@ pub(crate) fn print_file(file: &SourceFile) -> String {
     blocks::reset_cache();
     lists::reset_cache();
     macros::reset_cache();
+    if attrs::skipped(file.syntax()) {
+        return file.syntax().text().to_string();
+    }
     let mut p = Printer::new();
     items::source_file(&mut p, file.syntax());
     p.finish()
 }
 
 pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
+    if attrs::skipped(n) {
+        return verbatim::node(p, n);
+    }
     match n.kind() {
         SyntaxKind::FN => items::fn_(p, n),
         SyntaxKind::BLOCK_EXPR
