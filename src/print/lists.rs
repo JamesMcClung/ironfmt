@@ -34,10 +34,19 @@ const RECORDS: &[SyntaxKind] = &[
     SyntaxKind::VARIANT_LIST,
 ];
 
-/// Field and variant lists of item definitions: an attribute the author
-/// followed with a line break explodes the list (a field's attributes go on
-/// their own lines iff the list explodes; see `field_attrs_inline`).
+/// Field and variant lists of item definitions: when exploded, blank lines
+/// between fields are kept (at most one).
 const FIELD_LISTS: &[SyntaxKind] = &[SyntaxKind::RECORD_FIELD_LIST, SyntaxKind::TUPLE_FIELD_LIST, SyntaxKind::VARIANT_LIST];
+
+/// Lists whose fields' attributes stay inline on one line, so an attribute
+/// the author followed with a line break explodes them.
+const ATTR_BREAK_LISTS: &[SyntaxKind] = &[
+    SyntaxKind::RECORD_FIELD_LIST,
+    SyntaxKind::TUPLE_FIELD_LIST,
+    SyntaxKind::VARIANT_LIST,
+    SyntaxKind::RECORD_EXPR_FIELD_LIST,
+    SyntaxKind::RECORD_PAT_FIELD_LIST,
+];
 
 /// Indices of the open and close delimiters; the close index is
 /// `elements.len()` if there is none (parse errors).
@@ -182,7 +191,7 @@ fn explodes(n: &SyntaxNode, inner: &[SyntaxElement]) -> bool {
     if inner.iter().any(|el| el.kind() == SyntaxKind::COMMENT) {
         return true;
     }
-    if FIELD_LISTS.contains(&n.kind()) && inner.iter().filter_map(|el| el.as_node()).any(attr_then_break) {
+    if ATTR_BREAK_LISTS.contains(&n.kind()) && inner.iter().filter_map(|el| el.as_node()).any(attr_then_break) {
         return true;
     }
     let has_rest = inner.iter().any(|el| matches!(el.kind(), SyntaxKind::DOT2 | SyntaxKind::REST_PAT));

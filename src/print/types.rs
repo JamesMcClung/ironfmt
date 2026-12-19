@@ -4,7 +4,7 @@
 
 use ra_ap_syntax::{NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode};
 
-use super::{node, ops, trivia};
+use super::{lex, node, ops, trivia};
 use crate::printer::Printer;
 
 pub(crate) const KINDS: &[SyntaxKind] = &[
@@ -31,11 +31,25 @@ pub(crate) const KINDS: &[SyntaxKind] = &[
     SyntaxKind::WHERE_PRED,
     SyntaxKind::PARAM,
     SyntaxKind::SELF_PARAM,
+    // Expressions and patterns with the same spacing rules.
+    SyntaxKind::REF_EXPR,
+    SyntaxKind::PREFIX_EXPR,
+    SyntaxKind::RANGE_EXPR,
+    SyntaxKind::REF_PAT,
+    SyntaxKind::PAREN_PAT,
+    SyntaxKind::PATH_PAT,
+    SyntaxKind::RANGE_PAT,
+    SyntaxKind::LITERAL_PAT,
 ];
+
+/// Printed with no spaces at all (`-1`, `!x`, `a..b`, `1..=5`).
+const TIGHT: &[SyntaxKind] =
+    &[SyntaxKind::PREFIX_EXPR, SyntaxKind::RANGE_EXPR, SyntaxKind::RANGE_PAT, SyntaxKind::LITERAL_PAT];
 
 /// No space after these.
 const GLUE_AFTER: &[SyntaxKind] = &[
     SyntaxKind::AMP,
+    SyntaxKind::AMP2,
     SyntaxKind::STAR,
     SyntaxKind::L_BRACK,
     SyntaxKind::L_PAREN,
@@ -96,35 +110,10 @@ fn space_between(parent: SyntaxKind, prev: &SyntaxElement, next: &SyntaxElement)
             prev.kind() == SyntaxKind::AS_KW
                 || matches!(next.kind(), SyntaxKind::AS_KW | SyntaxKind::RET_TYPE)
         }
+        kind if TIGHT.contains(&kind) => false,
         _ => !GLUE_AFTER.contains(&prev.kind()) && !GLUE_BEFORE.contains(&next.kind()),
     };
-    wanted || would_merge(prev, next)
-}
-
-/// Two-character tokens that removing the author's space could create
-/// (`& &T` → `&&T` re-lexes as one `&&`).
-const COMPOUND: &[&str] = &[
-    "&&", "||", "::", "->", "=>", "==", "!=", "<=", ">=", "<<", ">>", "+=", "-=", "*=", "/=", "%=", "^=",
-    "&=", "|=", "..", "//", "/*", "*/",
-];
-
-/// Whether gluing two elements the author spaced would merge their tokens.
-fn would_merge(prev: &SyntaxElement, next: &SyntaxElement) -> bool {
-    let last = match prev {
-        NodeOrToken::Node(n) => n.last_token(),
-        NodeOrToken::Token(t) => Some(t.clone()),
-    };
-    let (Some(last), Some(first)) = (last, first_token(next)) else { return false };
-    let spaced = first.prev_token().is_some_and(|t| t.kind() == SyntaxKind::WHITESPACE);
-    let (Some(a), Some(b)) = (last.text().chars().last(), first.text().chars().next()) else { return false };
-    spaced && COMPOUND.contains(&format!("{a}{b}").as_str())
-}
-
-fn first_token(el: &SyntaxElement) -> Option<ra_ap_syntax::SyntaxToken> {
-    match el {
-        NodeOrToken::Node(n) => n.first_token(),
-        NodeOrToken::Token(t) => Some(t.clone()),
-    }
+    wanted || lex::would_merge(prev, next)
 }
 
 /// `A + B`: like an operator chain, exploded iff the author broke a line

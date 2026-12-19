@@ -72,9 +72,11 @@ README.md for the tenets.
   author broke a line anywhere between two operands (incl. around comments), or an operand that
   is itself an operator group explodes (not through calls/parens/closures).
   Assignments are never groups.
-- One-line blocks (`blocks::one_line_body`): closure, match-arm and if/else
-  blocks written on one line with a single expression stay `{ x }`; an
-  if/else chain decides as a whole. After a multi-line if/while condition,
+- One-line blocks (`blocks::one_line_body`): a block written on one line
+  with a single expression stays `{ x }` — closures, match arms, if/else
+  (decided as a whole chain), let-else, and any operand block
+  (`let a = unsafe { *p };`, `Foo<{ N }>`). Function/loop bodies and
+  statement blocks always explode. After a multi-line if/while condition,
   `{` starts its own line (rustfmt 2024).
 - Match: arms one per line; commas after arms are never added or removed;
   a break after `=>` is kept. Or-patterns explode like operator chains but
@@ -95,6 +97,13 @@ README.md for the tenets.
   `[]`, `()`; an author's space that keeps two tokens apart (`& &T`,
   `x.0 .0`) is kept. Bounds explode like op chains; `where` explodes on a
   trailing comma, comment or break after `where`, then `{` gets its own line.
+- Expressions/patterns with types' spacing rules reuse `types::glued`
+  (`types::TIGHT` for no-space kinds); `(expr)` explodes iff the author
+  broke after `(` (`exprs::paren`); let-else shares the one-line body rule.
+- Token-merge guard: `lex::lexes_apart` compares lexing the parts with the
+  joined text (the raw lexer splits punctuation per char, so multi-char
+  punctuation is checked separately). `ra_ap_parser` is pinned with
+  `ra_ap_syntax` — bump them together.
 - Standard macros (`print/macros.rs`, fixed list) parse their contents in a
   separate tree (indented like the original line, text must match exactly).
   Per-file caches key on `print::tree_id()` because ranges overlap across

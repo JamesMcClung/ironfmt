@@ -3,7 +3,9 @@
 
 mod blocks;
 mod chains;
+mod exprs;
 mod items;
+mod lex;
 mod lists;
 mod macros;
 mod matches;
@@ -73,7 +75,14 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::VARIANT => items::item(p, n),
         SyntaxKind::USE_TREE => items::use_tree(p, n),
         SyntaxKind::MACRO_CALL => macros::call(p, n),
-        SyntaxKind::MACRO_EXPR => spaced(p, n, &[]),
+        SyntaxKind::MACRO_EXPR
+        | SyntaxKind::CAST_EXPR
+        | SyntaxKind::LET_ELSE
+        | SyntaxKind::CONST_ARG
+        | SyntaxKind::IDENT_PAT
+        | SyntaxKind::BOX_PAT => spaced(p, n, &[]),
+        SyntaxKind::RECORD_EXPR_FIELD | SyntaxKind::RECORD_PAT_FIELD => spaced(p, n, &[SyntaxKind::COLON]),
+        SyntaxKind::PAREN_EXPR => exprs::paren(p, n),
         kind if types::KINDS.contains(&kind) => types::glued(p, n),
         SyntaxKind::TYPE_BOUND_LIST => types::bounds(p, n),
         SyntaxKind::WHERE_CLAUSE => types::where_clause(p, n),
@@ -162,7 +171,11 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
 fn attrs_inline(n: &SyntaxNode) -> bool {
     match n.kind() {
         SyntaxKind::CLOSURE_EXPR => true,
-        SyntaxKind::RECORD_FIELD | SyntaxKind::TUPLE_FIELD | SyntaxKind::VARIANT => lists::field_attrs_inline(n),
+        SyntaxKind::RECORD_FIELD
+        | SyntaxKind::TUPLE_FIELD
+        | SyntaxKind::VARIANT
+        | SyntaxKind::RECORD_EXPR_FIELD
+        | SyntaxKind::RECORD_PAT_FIELD => lists::field_attrs_inline(n),
         _ => false,
     }
 }

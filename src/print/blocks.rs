@@ -75,13 +75,13 @@ fn line_before(p: &mut Printer, el: &SyntaxElement, first: &mut bool) {
 
 /// A block the author wrote on one line holding a single expression stays on
 /// one line (`|x| { x + 1 }`, `A => { x }`, `if a { 1 } else { 2 }`); returns
-/// that expression. Only closure, match-arm and if/else blocks qualify; an
-/// if/else chain qualifies only as a whole.
+/// that expression. Function and loop bodies and statement blocks never
+/// qualify; an if/else chain qualifies only as a whole.
 fn one_line_body(n: &SyntaxNode) -> Option<SyntaxNode> {
     let block = n.parent().filter(|b| b.kind() == SyntaxKind::BLOCK_EXPR)?;
     let owner = block.parent()?;
     match owner.kind() {
-        SyntaxKind::CLOSURE_EXPR | SyntaxKind::MATCH_ARM => {
+        SyntaxKind::CLOSURE_EXPR | SyntaxKind::MATCH_ARM | SyntaxKind::LET_ELSE => {
             if n.text().contains_char('\n') {
                 return None;
             }
@@ -96,7 +96,21 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxNode> {
                 return None;
             }
         }
-        _ => return None,
+        // Bodies of functions and loops, and blocks standing as statements
+        // (or a block's tail), always explode.
+        SyntaxKind::FN
+        | SyntaxKind::LOOP_EXPR
+        | SyntaxKind::WHILE_EXPR
+        | SyntaxKind::FOR_EXPR
+        | SyntaxKind::STMT_LIST
+        | SyntaxKind::EXPR_STMT => return None,
+        // Any other block is an operand (`let a = unsafe { *p };`,
+        // `Foo<{ N + 1 }>`, `f(async { x })`): the one-line rule applies.
+        _ => {
+            if n.text().contains_char('\n') {
+                return None;
+            }
+        }
     }
     single_expr(n)
 }
