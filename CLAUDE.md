@@ -10,7 +10,7 @@ README.md for the tenets.
 - `IRON_BLESS=1 cargo test --test fixtures` — rewrite `*.out.rs` from actual
   output; review with `git diff` before committing.
 - `cargo test --release --test corpus -- --ignored --nocapture` — run the
-  invariants over every `.rs` in `~/.cargo/registry/src` (~75 s). Run it after
+  invariants over every `.rs` in `~/.cargo/registry/src` (~130 s). Run it after
   any printer change; it has found real bugs the fixtures missed.
 
 ## Architecture
@@ -108,3 +108,9 @@ README.md for the tenets.
   separate tree (indented like the original line, text must match exactly).
   Per-file caches key on `print::tree_id()` because ranges overlap across
   trees. Use a custom macro (`m!(…)`) for anything meant to stay verbatim.
+- Attributes (`print/attrs.rs`): `#[…]` tight, `key = value` spaced;
+  `name(…)` is reparsed as call arguments (`macros::reparse`), and
+  `cfg`/`cfg_attr` (structured by the parser: `CFG_META`, `CFG_ATOM`, …)
+  go through the comma list; else, or with a comment inside, verbatim.
+  `#[rustfmt::skip]` (outer, inner, or `cfg_attr(rustfmt, rustfmt::skip)`)
+  prints the node verbatim; on the file, the file comes back unchanged.
