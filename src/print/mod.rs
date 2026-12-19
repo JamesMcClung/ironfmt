@@ -82,6 +82,10 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::VARIANT => items::item(p, n),
         SyntaxKind::USE_TREE => items::use_tree(p, n),
         SyntaxKind::MACRO_CALL => macros::call(p, n),
+        SyntaxKind::ATTR | SyntaxKind::PATH_META | SyntaxKind::UNSAFE_META => attrs::attr(p, n),
+        SyntaxKind::TOKEN_TREE_META => attrs::token_tree_meta(p, n),
+        SyntaxKind::KEY_VALUE_META | SyntaxKind::CFG_ATOM => spaced(p, n, &[]),
+        SyntaxKind::CFG_META | SyntaxKind::CFG_ATTR_META | SyntaxKind::CFG_COMPOSITE => lists::comma_list(p, n),
         SyntaxKind::MACRO_EXPR
         | SyntaxKind::CAST_EXPR
         | SyntaxKind::LET_ELSE
