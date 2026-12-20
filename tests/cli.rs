@@ -142,3 +142,40 @@ fn check_lists_files_that_would_change_and_writes_nothing() {
     assert_eq!(out.status.code(), Some(0));
     assert!(out.stdout.is_empty());
 }
+
+fn iron_stdin(args: &[&str], input: &[u8]) -> Output {
+    use std::io::Write;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_iron"))
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn dash_formats_stdin_to_stdout() {
+    let out = iron_stdin(&["-"], b"fn f(){}");
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(out.stdout, b"fn f() {}\n");
+    // Already formatted input is echoed.
+    assert_eq!(iron_stdin(&["-"], b"fn f() {}\n").stdout, b"fn f() {}\n");
+
+    let out = iron_stdin(&["-"], b"fn f( {");
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("<stdin>:1:6:"));
+}
+
+#[test]
+fn check_on_stdin_prints_only_the_name() {
+    let out = iron_stdin(&["--check", "-"], b"fn f(){}");
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(out.stdout, b"<stdin>\n");
+    let out = iron_stdin(&["--check", "-"], b"fn f() {}\n");
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty());
+}

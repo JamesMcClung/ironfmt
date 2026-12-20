@@ -5,9 +5,10 @@ use std::{fs, io};
 
 const USAGE: &str = "\
 usage: iron [--check] <files or directories>...
+       iron [--check] -
 
 Formats .rs files in place. Directories are searched recursively, skipping
-`target` and hidden directories.
+`target` and hidden directories. `-` formats stdin to stdout.
 
   --check        write nothing; list the files that would change, and exit
                  with status 1 if there are any
@@ -33,7 +34,7 @@ fn main() -> ExitCode {
                 println!("iron {}", env!("CARGO_PKG_VERSION"));
                 return ExitCode::SUCCESS;
             }
-            Some(flag) if flag.starts_with('-') => {
+            Some(flag) if flag.starts_with('-') && flag != "-" => {
                 eprint!("iron: unknown option {flag}\n\n{USAGE}");
                 return ExitCode::from(2);
             }
@@ -92,38 +93,50 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> bool {
     ok
 }
 
-/// Format one file in place, or with `check`, print its path if formatting
-/// would change it. Returns false (after reporting) on any error, or on a
-/// change found by `check`.
+/// Format one file in place (`-`: stdin to stdout), or with `check`, print
+/// its name if formatting would change it. Returns false (after reporting)
+/// on any error, or on a change found by `check`.
 fn format_file(path: &Path, check: bool) -> bool {
-    let src = match fs::read(path).map(String::from_utf8) {
+    let stdin = path == Path::new("-");
+    let name = if stdin { "<stdin>".into() } else { path.display().to_string() };
+    let bytes = if stdin { io::read_to_string(io::stdin()).map(String::into_bytes) } else { fs::read(path) };
+    let src = match bytes.map(String::from_utf8) {
         Ok(Ok(s)) => s,
         Ok(Err(_)) => {
-            eprintln!("{}: not valid UTF-8", path.display());
+            eprintln!("{name}: not valid UTF-8");
             return false;
         }
         Err(e) => {
-            eprintln!("{}: {e}", path.display());
+            eprintln!("{name}: {e}");
             return false;
         }
     };
-    match iron::format(&src) {
-        Ok(out) if out == src => true,
-        Ok(_) if check => {
-            println!("{}", path.display());
-            false
-        }
-        Ok(out) => match write_atomic(path, &out) {
-            Ok(()) => true,
-            Err(e) => {
-                eprintln!("{}: {e}", path.display());
-                false
-            }
-        },
+    let out = match iron::format(&src) {
+        Ok(out) => out,
         Err(err) => {
             for (line, col, msg) in &err.errors {
-                eprintln!("{}:{line}:{col}: {msg}", path.display());
+                eprintln!("{name}:{line}:{col}: {msg}");
             }
+            return false;
+        }
+    };
+    if check {
+        if out != src {
+            println!("{name}");
+        }
+        return out == src;
+    }
+    let written = if stdin {
+        io::stdout().write_all(out.as_bytes())
+    } else if out != src {
+        write_atomic(path, &out)
+    } else {
+        Ok(())
+    };
+    match written {
+        Ok(()) => true,
+        Err(e) => {
+            eprintln!("{name}: {e}");
             false
         }
     }
