@@ -4,7 +4,7 @@
 
 use ra_ap_syntax::{NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode};
 
-use super::{lex, node, ops, trivia};
+use super::{lex, lists, node, ops, trivia};
 use crate::printer::Printer;
 
 pub(crate) const KINDS: &[SyntaxKind] = &[
@@ -127,15 +127,13 @@ pub(crate) fn bounds(p: &mut Printer, n: &SyntaxNode) {
 /// has a trailing comma, a comment, or a line break right after `where`.
 pub(crate) fn where_explodes(n: &SyntaxNode) -> bool {
     let elements: Vec<SyntaxElement> = n.children_with_tokens().collect();
-    let trailing_comma =
-        elements.iter().filter(|el| !el.kind().is_trivia()).last().is_some_and(|el| el.kind() == SyntaxKind::COMMA);
     let comment = elements.iter().any(|el| el.kind() == SyntaxKind::COMMENT);
     let break_after_where = elements
         .iter()
         .skip_while(|el| el.kind() != SyntaxKind::WHERE_KW)
         .nth(1)
         .is_some_and(trivia::is_break);
-    trailing_comma || comment || break_after_where
+    lists::ends_with_comma(&elements) || comment || break_after_where
 }
 
 pub(crate) fn where_clause(p: &mut Printer, n: &SyntaxNode) {

@@ -216,9 +216,13 @@ fn explodes(n: &SyntaxNode, inner: &[SyntaxElement]) -> bool {
     if RECORDS.contains(&n.kind()) && has_rest {
         return inner.iter().any(trivia::is_break);
     }
-    let trailing_comma = inner.iter().filter(|el| !el.kind().is_trivia()).last().is_some_and(|el| el.kind() == SyntaxKind::COMMA);
     let items = inner.iter().filter(|el| el.as_node().is_some()).count();
-    trailing_comma && !(TUPLES.contains(&n.kind()) && items == 1)
+    ends_with_comma(inner) && !(TUPLES.contains(&n.kind()) && items == 1)
+}
+
+/// Whether the last element that isn't trivia is a comma.
+pub(crate) fn ends_with_comma(elements: &[SyntaxElement]) -> bool {
+    elements.iter().rfind(|el| !el.kind().is_trivia()).is_some_and(|el| el.kind() == SyntaxKind::COMMA)
 }
 
 /// Whether an item has an attribute or doc comment the author followed with
