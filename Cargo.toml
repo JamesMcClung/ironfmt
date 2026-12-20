@@ -2,6 +2,13 @@
 name = "iron"
 version = "0.1.0"
 edition = "2024"
+description = "A rust code formatter that breaks lines where you want."
+license = "MIT"
+repository = "https://github.com/JamesMcClung/ironfmt"
+readme = "README.md"
+keywords = ["formatter", "rustfmt", "fmt", "cli"]
+categories = ["development-tools", "command-line-utilities"]
+exclude = ["/docs", "/todo*.md", "/CLAUDE.md"]
 
 [dependencies]
 ra_ap_parser = "=0.0.372"
