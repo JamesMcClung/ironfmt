@@ -7,10 +7,14 @@ use ra_ap_syntax::{SyntaxKind, SyntaxNode, SyntaxToken};
 use crate::printer::Printer;
 
 pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
-    let delta = p.line_indent() as isize - line_indent(n.first_token()) as isize;
+    // Measured only on reaching a line break: `line_indent` scans back
+    // through the source line, which on a one-line file is the whole file.
+    let start = p.line_indent();
+    let mut delta = None;
     for tok in n.descendants_with_tokens().filter_map(|e| e.into_token()) {
         let text = tok.text();
         if tok.kind() == SyntaxKind::WHITESPACE && text.contains('\n') {
+            let delta = *delta.get_or_insert_with(|| start as isize - line_indent(n.first_token()) as isize);
             let (breaks, trailing) = text.rsplit_once('\n').unwrap();
             let newlines = breaks.matches('\n').count() + 1;
             let width = (width(trailing) as isize + delta).max(0) as usize;
