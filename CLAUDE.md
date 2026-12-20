@@ -92,14 +92,10 @@ README.md for the tenets.
 - The parser attaches a trailing `a, // c` / `x; // c` comment to the *next*
   field, variant or item; `trivia::starts_with_trailing_comment` keeps it on
   its line (lists, blocks, item bodies, the file).
-- Comments (`trivia::comment`): a block comment hugs what Iron prints tight
-  (`(/* c */ a`, `a /* c */,`, `!/* c */ x`, `a::/* c */ b`); one not ending
-  its line leads the next item/statement (`a, /* c */ b` → `b`'s line). A
-  comment that breaks a node mid-way indents the rest one level
-  (`return // c` / `    x;`; `spaced` and chains), except bodies, `else`
-  and kept-break kinds. `#[a] // c` stays on the attribute's line
-  (`trivia::trailing_comment_after`; the parser may attach `// c` to the
-  next node). `{ /* c */ }` follows the one-line body rule.
+- Comments (`trivia::comment`): block comments hug what Iron prints tight
+  and lead the next item if they don't end their line; a comment breaking a
+  node mid-way indents the rest (`spaced`, chains). The parser may attach the
+  `// c` of `#[a] // c` to the next node (`trivia::trailing_comment_after`).
 - A blank line after a comment is kept only when the comment leads an item
   or field (`trivia::is_leading`), never before `}` or inside chains.
 - Types/paths/bounds/where (`print/types.rs`): tight around `::`, `<>`,
