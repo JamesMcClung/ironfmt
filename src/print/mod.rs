@@ -23,6 +23,7 @@ pub(crate) fn print_file(file: &SourceFile) -> String {
     blocks::reset_cache();
     lists::reset_cache();
     macros::reset_cache();
+    verbatim::reset_cache();
     if attrs::skipped(file.syntax()) {
         return file.syntax().text().to_string();
     }

@@ -2,6 +2,9 @@
 //! change in indentation of the line it starts on (source vs. output). Only whitespace tokens
 //! are touched, so string literals and comments stay byte-identical.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use ra_ap_syntax::{SyntaxKind, SyntaxNode, SyntaxToken};
 
 use crate::printer::Printer;
@@ -25,24 +28,33 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
     }
 }
 
-/// Indentation width of the source line containing `tok`.
+/// Indentation width of the source line containing `tok`. The line may
+/// start inside a multi-line string or comment; its leading whitespace is
+/// measured the same way `Printer::line_indent` does.
 pub(crate) fn line_indent(tok: Option<SyntaxToken>) -> usize {
-    let mut cur = tok.and_then(|t| t.prev_token());
-    while let Some(t) = cur {
-        let prev = t.prev_token();
-        if let Some((_, after)) = t.text().rsplit_once('\n') {
-            // The line may start inside a multi-line string or comment; measure
-            // its leading whitespace the same way `Printer::line_indent` does.
-            let leading = after.len() - after.trim_start_matches([' ', '\t']).len();
-            return width(&after[..leading]);
-        }
-        if prev.is_none() && t.kind() == SyntaxKind::WHITESPACE {
-            // Whitespace at the very start of the file indents the first line.
-            return width(t.text());
-        }
-        cur = prev;
-    }
-    0
+    let Some(tok) = tok else { return 0 };
+    let root = tok.parent_ancestors().last().expect("token has a parent");
+    let offset = usize::from(tok.text_range().start());
+    LINES.with_borrow_mut(|lines| {
+        let (text, starts) = lines.entry(root).or_insert_with_key(|root| {
+            let text = root.text().to_string();
+            let starts = std::iter::once(0).chain(text.match_indices('\n').map(|(i, _)| i + 1)).collect();
+            (text, starts)
+        });
+        let line_start = starts[starts.partition_point(|&s| s <= offset) - 1];
+        let line = &text[line_start..offset];
+        width(&line[..line.len() - line.trim_start_matches([' ', '\t']).len()])
+    })
+}
+
+thread_local! {
+    /// Each tree's text and line start offsets: walking back to the line
+    /// start token by token is quadratic on one-line files.
+    static LINES: RefCell<HashMap<SyntaxNode, (String, Vec<usize>)>> = Default::default();
+}
+
+pub(crate) fn reset_cache() {
+    LINES.with_borrow_mut(|c| c.clear());
 }
 
 /// Column width of leading whitespace, tabs counting as 4.
