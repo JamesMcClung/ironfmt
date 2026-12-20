@@ -4,6 +4,9 @@ A Rust formatter: rustfmt's style, but line breaks come from author-controlled
 signals (trailing commas, breaks before `.`/operators), never line width. See
 README.md for the tenets.
 
+**Don't edit README.md** — it's human-written (its AI statement says so).
+Suggest changes to the user instead.
+
 ## Commands
 
 - `cargo test` — everything except the corpus run.
