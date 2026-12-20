@@ -15,25 +15,39 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
         p.token("{}");
         return;
     }
-    if let Some(expr) = one_line_body(n) {
+    if let Some(only) = one_line_body(n) {
         p.token("{");
         p.space();
-        node(p, &expr);
+        match &only {
+            NodeOrToken::Node(expr) => node(p, expr),
+            NodeOrToken::Token(comment) => p.token(comment.text()),
+        }
         p.space();
         p.token("}");
         return;
     }
     let mut first = true;
     let mut open = None;
+    // A `/* c */` right before a statement, on the same line, starts its
+    // line; so does one right after `{`.
+    let mut comment_leads = false;
     for el in n.children_with_tokens() {
         match &el {
             NodeOrToken::Node(child) => {
-                line_before(p, &el, &mut first);
+                if !std::mem::take(&mut comment_leads) {
+                    line_before(p, &el, &mut first);
+                }
                 node(p, child);
             }
             NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
                 SyntaxKind::COMMENT => {
+                    let after_open = trivia::sibling(&el, SyntaxElement::prev_sibling_or_token)
+                        .is_some_and(|el| el.kind() == SyntaxKind::L_CURLY);
+                    if trivia::leads_node(t) || (after_open && !trivia::ends_line(t)) {
+                        p.newline();
+                        comment_leads = true;
+                    }
                     trivia::comment(p, t);
                     first = false;
                 }
@@ -73,11 +87,12 @@ fn line_before(p: &mut Printer, el: &SyntaxElement, first: &mut bool) {
     *first = false;
 }
 
-/// A block the author wrote on one line holding a single expression stays on
-/// one line (`|x| { x + 1 }`, `A => { x }`, `if a { 1 } else { 2 }`); returns
-/// that expression. Function and loop bodies and statement blocks never
-/// qualify; an if/else chain qualifies only as a whole.
-fn one_line_body(n: &SyntaxNode) -> Option<SyntaxNode> {
+/// A block the author wrote on one line holding a single expression (or only
+/// a block comment) stays on one line (`|x| { x + 1 }`, `A => { /* no op */ }`,
+/// `if a { 1 } else { 2 }`); returns that expression or comment. Function and
+/// loop bodies and statement blocks never qualify; an if/else chain qualifies
+/// only as a whole.
+fn one_line_body(n: &SyntaxNode) -> Option<SyntaxElement> {
     let block = n.parent().filter(|b| b.kind() == SyntaxKind::BLOCK_EXPR)?;
     let owner = block.parent()?;
     match owner.kind() {
@@ -92,7 +107,7 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxNode> {
                 .take_while(|a| a.kind() == SyntaxKind::IF_EXPR)
                 .last()
                 .unwrap_or(owner);
-            if top.text().contains_char('\n') || !if_chain_blocks(&top).all(|b| single_expr(&b).is_some()) {
+            if top.text().contains_char('\n') || !if_chain_blocks(&top).all(|b| sole_element(&b).is_some()) {
                 return None;
             }
         }
@@ -112,7 +127,7 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxNode> {
             }
         }
     }
-    single_expr(n)
+    sole_element(n)
 }
 
 /// The statement lists of every block in an if/else chain.
@@ -123,15 +138,23 @@ fn if_chain_blocks(top: &SyntaxNode) -> impl Iterator<Item = SyntaxNode> {
 }
 
 /// The single expression of a statement list, if that's all it holds and
-/// Iron prints it on one line.
-fn single_expr(stmts: &SyntaxNode) -> Option<SyntaxNode> {
+/// Iron prints it on one line, or its only element, a block comment.
+fn sole_element(stmts: &SyntaxNode) -> Option<SyntaxElement> {
     let mut inner = stmts.children_with_tokens().filter(|el| {
         !matches!(el.kind(), SyntaxKind::WHITESPACE | SyntaxKind::L_CURLY | SyntaxKind::R_CURLY)
     });
-    let only = inner.next()?.into_node()?;
-    let is_statement = matches!(only.kind(), SyntaxKind::LET_STMT | SyntaxKind::EXPR_STMT)
-        || ra_ap_syntax::ast::Item::can_cast(only.kind());
-    (inner.next().is_none() && !is_statement && prints_on_one_line(&only)).then_some(only)
+    let only = inner.next()?;
+    if inner.next().is_some() {
+        return None;
+    }
+    match &only {
+        NodeOrToken::Token(t) => (t.kind() == SyntaxKind::COMMENT && t.text().starts_with("/*")).then_some(only),
+        NodeOrToken::Node(n) => {
+            let is_statement = matches!(n.kind(), SyntaxKind::LET_STMT | SyntaxKind::EXPR_STMT)
+                || ra_ap_syntax::ast::Item::can_cast(n.kind());
+            (!is_statement && prints_on_one_line(n)).then_some(only)
+        }
+    }
 }
 
 /// Whether Iron itself keeps `n` on one line (a trailing comma, statement

@@ -1,8 +1,8 @@
 //! Comma-separated lists: the trailing comma decides the layout.
 //!
-//! - trailing comma (or a comment inside) → one item per line, delimiters on
-//!   their own lines; commas stay exactly as written (a comment-forced explode
-//!   leaves the last item without one);
+//! - trailing comma (or a comment inside, unless it's an inline `/* … */`)
+//!   → one item per line, delimiters on their own lines; commas stay exactly
+//!   as written (a comment-forced explode leaves the last item without one);
 //! - otherwise → all on one line.
 //!
 //! Exceptions: a 1-tuple's required comma (`(a,)`) is not a signal, and
@@ -110,11 +110,15 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
     // One-line lists put the space before the next item, not after the comma,
     // so a 1-tuple prints `(a,)`.
     let mut after_comma = false;
+    // A `/* c */` right before an item, on the same line, starts the item's line.
+    let mut comment_leads_item = false;
     for el in inner {
         match el {
             NodeOrToken::Node(item) => {
                 if after_dot2 {
                     after_dot2 = false;
+                } else if comment_leads_item {
+                    comment_leads_item = false;
                 } else if explode && trivia::starts_with_trailing_comment(item) {
                     // The parser attaches `a, // c` to the next item; the
                     // comment stays on the line it trails.
@@ -130,7 +134,13 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
             }
             NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
-                SyntaxKind::COMMENT => trivia::comment(p, t),
+                SyntaxKind::COMMENT => {
+                    if explode && !after_dot2 && trivia::leads_node(t) {
+                        p.newline();
+                        comment_leads_item = true;
+                    }
+                    trivia::comment(p, t);
+                }
                 // Commas are printed exactly as written: Iron never adds one.
                 SyntaxKind::COMMA => {
                     p.token(",");
@@ -188,7 +198,15 @@ fn print_tight(p: &mut Printer, elements: &[SyntaxElement]) {
 }
 
 fn explodes(n: &SyntaxNode, inner: &[SyntaxElement]) -> bool {
-    if inner.iter().any(|el| el.kind() == SyntaxKind::COMMENT) {
+    // The parser attaches some comments to the next item (`a, // c` / `b`,
+    // `#[a] // c` / `b`), so look at each item's leading part too.
+    let leading = inner.iter().filter_map(|el| el.as_node()).flat_map(|item| {
+        item.children_with_tokens()
+            .take_while(|el| el.kind().is_trivia() || el.kind() == SyntaxKind::ATTR)
+            .filter_map(|el| el.into_token())
+    });
+    let mut comments = inner.iter().filter_map(|el| el.as_token()).cloned().chain(leading);
+    if comments.any(|t| t.kind() == SyntaxKind::COMMENT && !trivia::is_inline(&t)) {
         return true;
     }
     if ATTR_BREAK_LISTS.contains(&n.kind()) && inner.iter().filter_map(|el| el.as_node()).any(attr_then_break) {

@@ -60,11 +60,10 @@ pub(crate) fn chain(p: &mut Printer, n: &SyntaxNode) {
     node(p, &root);
 
     let mut open = None;
-    let mut break_line = |p: &mut Printer| {
+    let mut indent = |p: &mut Printer| {
         if open.is_none() {
             open = Some(p.open(start_line));
         }
-        p.newline();
     };
     for link in spine.iter().rev() {
         let recv = receiver(link);
@@ -79,13 +78,19 @@ pub(crate) fn chain(p: &mut Printer, n: &SyntaxNode) {
                     SyntaxKind::WHITESPACE => {}
                     SyntaxKind::COMMENT => {
                         if trivia::newlines_before(&el) > 0 {
-                            break_line(p);
+                            indent(p);
+                            p.newline();
                         }
                         trivia::comment(p, t);
+                        // What follows (`?`, `.b()`) is on a continuation line.
+                        if trivia::ends_line(t) {
+                            indent(p);
+                        }
                     }
                     SyntaxKind::DOT => {
                         if trivia::newlines_before(&el) > 0 {
-                            break_line(p);
+                            indent(p);
+                            p.newline();
                         } else if t.prev_token().is_some_and(|w| w.kind() == SyntaxKind::WHITESPACE)
                             && t.prev_token().and_then(|w| w.prev_token()).is_some_and(|i| i.kind() == SyntaxKind::INT_NUMBER)
                         {
