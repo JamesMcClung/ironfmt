@@ -2,7 +2,9 @@
 //! change how the text lexes.
 
 use ra_ap_parser::LexedStr;
-use ra_ap_syntax::{Edition, NodeOrToken, SyntaxElement, SyntaxKind, SyntaxToken};
+use ra_ap_syntax::{Edition, SyntaxElement, SyntaxKind};
+
+use super::{first_token, last_token};
 
 /// Whether gluing two elements the author spaced would merge or re-split
 /// their boundary tokens (`& &x` → `&&x`, `0. .0`, `a.. =b`).
@@ -36,20 +38,6 @@ pub(crate) fn lexes_apart(a: &str, b: &str) -> bool {
 fn lex(text: &str) -> Vec<(SyntaxKind, String)> {
     let lexed = LexedStr::new(Edition::Edition2024, text);
     (0..lexed.len()).map(|i| (lexed.kind(i), lexed.text(i).to_string())).collect()
-}
-
-fn first_token(el: &SyntaxElement) -> Option<SyntaxToken> {
-    match el {
-        NodeOrToken::Node(n) => n.first_token(),
-        NodeOrToken::Token(t) => Some(t.clone()),
-    }
-}
-
-fn last_token(el: &SyntaxElement) -> Option<SyntaxToken> {
-    match el {
-        NodeOrToken::Node(n) => n.last_token(),
-        NodeOrToken::Token(t) => Some(t.clone()),
-    }
 }
 
 #[cfg(test)]

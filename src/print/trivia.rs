@@ -6,11 +6,7 @@ use crate::printer::Printer;
 
 /// Number of line breaks in the whitespace immediately before `el`.
 pub(crate) fn newlines_before(el: &SyntaxElement) -> usize {
-    let first = match el {
-        SyntaxElement::Node(n) => n.first_token(),
-        SyntaxElement::Token(t) => Some(t.clone()),
-    };
-    match first.and_then(|t| t.prev_token()) {
+    match super::first_token(el).and_then(|t| t.prev_token()) {
         Some(ws) if ws.kind() == SyntaxKind::WHITESPACE => ws.text().matches('\n').count(),
         _ => 0,
     }

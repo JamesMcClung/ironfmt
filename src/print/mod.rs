@@ -15,7 +15,7 @@ mod trivia;
 mod types;
 mod verbatim;
 
-use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxElement, SyntaxKind, SyntaxNode};
+use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken};
 
 use crate::printer::Printer;
 
@@ -206,12 +206,24 @@ fn continues(comment: &SyntaxElement) -> bool {
 /// kinds whose own line the author's break already gives (`;`, `where`,
 /// let-else) stay at the node's indent.
 fn continues_at(el: &SyntaxElement) -> bool {
-    let first = match el {
-        NodeOrToken::Node(n) => n.first_token().map(|t| t.kind()),
-        NodeOrToken::Token(t) => Some(t.kind()),
-    };
     !KEEP_BREAK_BEFORE.contains(&el.kind())
-        && !matches!(first, Some(SyntaxKind::L_CURLY | SyntaxKind::ELSE_KW))
+        && !first_token(el).is_some_and(|t| matches!(t.kind(), SyntaxKind::L_CURLY | SyntaxKind::ELSE_KW))
+}
+
+/// The first token of a node, or the token itself.
+pub(crate) fn first_token(el: &SyntaxElement) -> Option<SyntaxToken> {
+    match el {
+        NodeOrToken::Node(n) => n.first_token(),
+        NodeOrToken::Token(t) => Some(t.clone()),
+    }
+}
+
+/// The last token of a node, or the token itself.
+pub(crate) fn last_token(el: &SyntaxElement) -> Option<SyntaxToken> {
+    match el {
+        NodeOrToken::Node(n) => n.last_token(),
+        NodeOrToken::Token(t) => Some(t.clone()),
+    }
 }
 
 fn attrs_inline(n: &SyntaxNode) -> bool {
