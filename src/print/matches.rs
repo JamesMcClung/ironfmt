@@ -11,7 +11,6 @@ use crate::printer::Printer;
 pub(crate) fn arm(p: &mut Printer, n: &SyntaxNode) {
     let mut first = true;
     let mut after_arrow = None; // Some(open) once `=>` is printed with a break after it
-    let mut seen_arrow = false;
     let elements: Vec<_> = n.children_with_tokens().collect();
     for (i, el) in elements.iter().enumerate() {
         match el {
@@ -21,11 +20,8 @@ pub(crate) fn arm(p: &mut Printer, n: &SyntaxNode) {
                 SyntaxKind::FAT_ARROW => {
                     p.space();
                     p.token("=>");
-                    seen_arrow = true;
-                    let body_at = elements[i + 1..].iter().position(|e| e.as_node().is_some());
-                    let broken = elements[i + 1..i + 1 + body_at.unwrap_or(0)]
-                        .iter()
-                        .any(trivia::is_break);
+                    let broken =
+                        elements[i + 1..].iter().take_while(|e| e.as_node().is_none()).any(trivia::is_break);
                     if broken {
                         after_arrow = Some(p.open(p.line_indent()));
                     }
@@ -33,7 +29,7 @@ pub(crate) fn arm(p: &mut Printer, n: &SyntaxNode) {
                 _ => p.token(t.text()), // `,`
             },
             NodeOrToken::Node(child) => {
-                if seen_arrow && after_arrow.is_some() {
+                if after_arrow.is_some() {
                     p.newline();
                 } else if !first {
                     p.space();
@@ -42,7 +38,7 @@ pub(crate) fn arm(p: &mut Printer, n: &SyntaxNode) {
                 if child.kind() == SyntaxKind::ATTR && !trivia::trailing_comment_after(el) {
                     p.newline();
                 }
-                if seen_arrow && let Some(o) = after_arrow.take() {
+                if let Some(o) = after_arrow.take() {
                     p.close(o, None);
                 }
             }
