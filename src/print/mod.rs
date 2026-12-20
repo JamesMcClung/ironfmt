@@ -15,7 +15,7 @@ mod trivia;
 mod types;
 mod verbatim;
 
-use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxKind, SyntaxNode};
+use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxElement, SyntaxKind, SyntaxNode};
 
 use crate::printer::Printer;
 
@@ -129,15 +129,24 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
     let mut prev = None;
     let mut exploded_where = false;
     let mut start_lines = 0;
+    // Set once a comment breaks the line mid-node: the rest indents one level.
+    let mut continuation = None;
     for el in n.children_with_tokens() {
         let kind = el.kind();
         match &el {
             NodeOrToken::Token(t) if kind == SyntaxKind::WHITESPACE => continue,
             NodeOrToken::Token(t) if kind == SyntaxKind::COMMENT => {
+                let breaks = trivia::ends_line(t) || trivia::newlines_before(&el) > 0;
+                if continuation.is_none() && breaks && prev.is_some_and(|k| !is_attr(k)) && continues(&el) {
+                    continuation = Some(p.open(p.line_indent()));
+                }
                 trivia::comment(p, t);
                 continue;
             }
             _ => {}
+        }
+        if let Some(o) = continuation.take_if(|_| !continues_at(&el)) {
+            p.close(o, None);
         }
         let keep_break = KEEP_BREAK_BEFORE.contains(&kind) || prev == Some(SyntaxKind::WHERE_CLAUSE);
         // rustfmt 2024: after a condition/scrutinee spanning lines, `{` starts
@@ -173,10 +182,37 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
         // Attributes on items/statements get their own line; on a closure
         // (an expression, often inside an argument list) they stay inline,
         // as on a field of a one-line field list.
-        if matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) && !attrs_inline(n) {
+        if is_attr(kind) && !attrs_inline(n) {
             p.newline();
         }
     }
+    if let Some(o) = continuation {
+        p.close(o, None);
+    }
+}
+
+fn is_attr(kind: SyntaxKind) -> bool {
+    matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT)
+}
+
+/// Whether what follows a comment continues the expression or signature
+/// (`return // c` / `x`), so it indents one level.
+fn continues(comment: &SyntaxElement) -> bool {
+    std::iter::successors(comment.next_sibling_or_token(), |el| el.next_sibling_or_token())
+        .find(|el| !el.kind().is_trivia())
+        .is_some_and(|el| continues_at(&el))
+}
+
+/// Whether `el` can be a continuation line. Bodies (`{`), `else`, and the
+/// kinds whose own line the author's break already gives (`;`, `where`,
+/// let-else) stay at the node's indent.
+fn continues_at(el: &SyntaxElement) -> bool {
+    let first = match el {
+        NodeOrToken::Node(n) => n.first_token().map(|t| t.kind()),
+        NodeOrToken::Token(t) => Some(t.kind()),
+    };
+    !KEEP_BREAK_BEFORE.contains(&el.kind())
+        && !matches!(first, Some(SyntaxKind::L_CURLY | SyntaxKind::ELSE_KW))
 }
 
 fn attrs_inline(n: &SyntaxNode) -> bool {
