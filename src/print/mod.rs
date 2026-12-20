@@ -1,6 +1,7 @@
 //! Tree walk: dispatches each syntax node to its printer. Kinds without a
 //! printer are emitted verbatim (re-indented only).
 
+mod attrs;
 mod blocks;
 mod chains;
 mod exprs;
@@ -22,12 +23,18 @@ pub(crate) fn print_file(file: &SourceFile) -> String {
     blocks::reset_cache();
     lists::reset_cache();
     macros::reset_cache();
+    if attrs::skipped(file.syntax()) {
+        return file.syntax().text().to_string();
+    }
     let mut p = Printer::new();
     items::source_file(&mut p, file.syntax());
     p.finish()
 }
 
 pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
+    if attrs::skipped(n) {
+        return verbatim::node(p, n);
+    }
     match n.kind() {
         SyntaxKind::FN => items::fn_(p, n),
         SyntaxKind::BLOCK_EXPR
@@ -75,6 +82,10 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::VARIANT => items::item(p, n),
         SyntaxKind::USE_TREE => items::use_tree(p, n),
         SyntaxKind::MACRO_CALL => macros::call(p, n),
+        SyntaxKind::ATTR | SyntaxKind::PATH_META | SyntaxKind::UNSAFE_META => attrs::attr(p, n),
+        SyntaxKind::TOKEN_TREE_META => attrs::token_tree_meta(p, n),
+        SyntaxKind::KEY_VALUE_META | SyntaxKind::CFG_ATOM => spaced(p, n, &[]),
+        SyntaxKind::CFG_META | SyntaxKind::CFG_ATTR_META | SyntaxKind::CFG_COMPOSITE => lists::comma_list(p, n),
         SyntaxKind::MACRO_EXPR
         | SyntaxKind::CAST_EXPR
         | SyntaxKind::LET_ELSE

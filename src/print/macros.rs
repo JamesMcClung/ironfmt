@@ -66,12 +66,18 @@ fn parse_args(n: &SyntaxNode) -> Option<SyntaxNode> {
         return None;
     }
     let tt = n.children().find(|c| c.kind() == SyntaxKind::TOKEN_TREE)?;
+    match tt.first_token()?.kind() {
+        SyntaxKind::L_PAREN => reparse(&tt, "fn f() { __iron", SyntaxKind::ARG_LIST),
+        SyntaxKind::L_BRACK if name == "vec" => reparse(&tt, "fn f() { ", SyntaxKind::ARRAY_EXPR),
+        _ => None,
+    }
+}
+
+/// `tt` parsed in a separate tree as a `kind` node right after `prefix`
+/// (inside a function body), if it parses without errors to exactly its
+/// own text.
+pub(crate) fn reparse(tt: &SyntaxNode, prefix: &str, kind: SyntaxKind) -> Option<SyntaxNode> {
     let text = tt.text().to_string();
-    let (prefix, kind) = match tt.first_token()?.kind() {
-        SyntaxKind::L_PAREN => ("fn f() { __iron", SyntaxKind::ARG_LIST),
-        SyntaxKind::L_BRACK if name == "vec" => ("fn f() { ", SyntaxKind::ARRAY_EXPR),
-        _ => return None,
-    };
     // The synthetic first line gets the original line's indentation, so
     // verbatim parts inside re-indent relative to the same column.
     let indent = " ".repeat(verbatim::line_indent(tt.first_token()));
@@ -80,27 +86,32 @@ fn parse_args(n: &SyntaxNode) -> Option<SyntaxNode> {
         return None;
     }
     let start = TextSize::of(indent.as_str()) + TextSize::of(prefix);
-    let args = parse
+    let found = parse
         .tree()
         .syntax()
         .descendants()
         .find(|d| d.kind() == kind && d.text_range().start() == start)?;
-    (args.text() == text.as_str()).then_some(args)
+    (found.text() == text.as_str()).then_some(found)
 }
 
 thread_local! {
-    /// Parsed macro contents per (enclosing tree, macro range), with the id
-    /// of their tree. Rendering a subtree twice (one-line checks) must reuse
+    /// Reparsed contents per (enclosing tree, node range), with the id of
+    /// their tree. Rendering a subtree twice (one-line checks) must reuse
     /// the same tree, so the per-file caches keyed by tree id and range hit.
     static PARSED: RefCell<HashMap<(u32, TextRange), Option<(u32, SyntaxNode)>>> = Default::default();
 }
 
 fn parsed(n: &SyntaxNode) -> Option<(u32, SyntaxNode)> {
+    cached(n, parse_args)
+}
+
+/// `parse(n)`, once per node per file, with a fresh tree id for the result.
+pub(crate) fn cached(n: &SyntaxNode, parse: impl FnOnce(&SyntaxNode) -> Option<SyntaxNode>) -> Option<(u32, SyntaxNode)> {
     let key = (tree_id(), n.text_range());
     if let Some(known) = PARSED.with_borrow(|c| c.get(&key).cloned()) {
         return known;
     }
-    let result = parse_args(n).map(|args| (PARSED.with_borrow(|c| c.len()) as u32 + 1, args));
+    let result = parse(n).map(|args| (PARSED.with_borrow(|c| c.len()) as u32 + 1, args));
     PARSED.with_borrow_mut(|c| c.insert(key, result.clone()));
     result
 }
