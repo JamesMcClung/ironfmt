@@ -17,3 +17,7 @@ fn g<T /* t */, U>(x: Vec<T /* t */>) -> Option</* o */ u8> {
     let gt = a /* c */ > b;
     foo::</* t */ u8>();
 }
+fn h() {
+    let p = a::/* seg */ b;
+    let f = x./* field */ y;
+}

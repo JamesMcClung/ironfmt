@@ -42,11 +42,11 @@ pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
 }
 
 /// Whether a block comment right after `t` follows it without a space:
-/// openers and prefix operators.
+/// openers, path and field separators, and prefix operators.
 fn hugs_before(t: &SyntaxToken) -> bool {
     let parent = t.parent().map(|n| n.kind());
     match t.kind() {
-        SyntaxKind::L_PAREN | SyntaxKind::L_BRACK => true,
+        SyntaxKind::L_PAREN | SyntaxKind::L_BRACK | SyntaxKind::COLON2 | SyntaxKind::DOT => true,
         SyntaxKind::L_ANGLE => parent != Some(SyntaxKind::BIN_EXPR),
         SyntaxKind::BANG | SyntaxKind::AMP | SyntaxKind::STAR | SyntaxKind::MINUS => {
             matches!(parent, Some(SyntaxKind::PREFIX_EXPR | SyntaxKind::REF_EXPR))
