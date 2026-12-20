@@ -8,21 +8,26 @@ I got tired of `rustfmt`'s disrespect for magic commas and the general insistenc
 - **Respect what you write.** By default, iron only changes whitespace. (And as of now, there is no non-default mode of operation; see [Alloys](#alloys).)
 - **Minimal config.** Iron does not yet even support a config file. If it ever does support configuration, the options will be maximally coarse (see [Alloys](#alloys)).
 
+## Installation
+```sh
+cargo install ironfmt
+```
+
 ## Usage
 Iron edits files in-place and traverses directories recursively, editing all `.rs` files it finds. It skips `target/` and hidden directories.
 
 ```sh
 # Iron a list of files
-iron file1.rs file2.rs
+ironfmt file1.rs file2.rs
 
 # Recursively iron every .rs file in a directory
-iron src/
+ironfmt src/
 
 # With --check: change nothing, but if any files would have changed, list them and exit 1 (for CI)
-iron --check .
+ironfmt --check .
 
 # With no args: read stdin, and write the ironed code to stdout (for editors)
-iron < file.rs
+ironfmt < file.rs
 ```
 
 Other flags:
@@ -38,3 +43,6 @@ Iron may be extended in the future with optional features, or "alloys". Here are
 
 ## AI Statement
 This README is human-written, but the code itself is largely written by Claude. The aforementioned human would not have had time to write this project by hand.
+
+## License
+MIT. See [LICENSE](LICENSE).
