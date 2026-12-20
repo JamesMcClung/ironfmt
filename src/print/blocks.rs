@@ -107,7 +107,7 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxElement> {
                 .take_while(|a| a.kind() == SyntaxKind::IF_EXPR)
                 .last()
                 .unwrap_or(owner);
-            if top.text().contains_char('\n') || !if_chain_blocks(&top).all(|b| single_expr(&b).is_some()) {
+            if top.text().contains_char('\n') || !if_chain_blocks(&top).all(|b| sole_element(&b).is_some()) {
                 return None;
             }
         }
@@ -127,7 +127,7 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxElement> {
             }
         }
     }
-    single_expr(n)
+    sole_element(n)
 }
 
 /// The statement lists of every block in an if/else chain.
@@ -139,7 +139,7 @@ fn if_chain_blocks(top: &SyntaxNode) -> impl Iterator<Item = SyntaxNode> {
 
 /// The single expression of a statement list, if that's all it holds and
 /// Iron prints it on one line, or its only element, a block comment.
-fn single_expr(stmts: &SyntaxNode) -> Option<SyntaxElement> {
+fn sole_element(stmts: &SyntaxNode) -> Option<SyntaxElement> {
     let mut inner = stmts.children_with_tokens().filter(|el| {
         !matches!(el.kind(), SyntaxKind::WHITESPACE | SyntaxKind::L_CURLY | SyntaxKind::R_CURLY)
     });
