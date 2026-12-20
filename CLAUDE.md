@@ -41,6 +41,10 @@ README.md for the tenets.
 - macOS has no `timeout`; a `timeout 60 cargo test …` "red" run silently
   never runs the test. Use `perl -e 'alarm 60; exec @ARGV' cargo test …`
   (note: the alarm kills cargo, not the test binary — `pkill` it after).
+- Avoid per-token work that scans the source line or a subtree (`text()`,
+  walking `prev_token` to the line start): one-line files and deep nesting
+  make it quadratic or worse. Use `verbatim::line_indent` / `spans_lines`,
+  which look up a cached line table.
 
 ## ra_ap_syntax gotchas
 
