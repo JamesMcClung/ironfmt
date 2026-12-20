@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::io::Write as _;
+use std::io::{IsTerminal as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -8,11 +8,10 @@ use std::sync::mpsc;
 use std::{fs, io, thread};
 
 const USAGE: &str = "\
-usage: iron [--check] <files or directories>...
-       iron [--check] -
+usage: iron [--check] [files or directories]...
 
 Formats .rs files in place. Directories are searched recursively, skipping
-`target` and hidden directories. `-` formats stdin to stdout.
+`target` and hidden directories. With no paths, formats stdin to stdout.
 
   --check        write nothing; list the files that would change, and exit
                  with status 1 if there are any
@@ -38,7 +37,7 @@ fn main() -> ExitCode {
                 println!("iron {}", env!("CARGO_PKG_VERSION"));
                 return ExitCode::SUCCESS;
             }
-            Some(flag) if flag.starts_with('-') && flag != "-" => {
+            Some(flag) if flag.starts_with('-') => {
                 eprint!("iron: unknown option {flag}\n\n{USAGE}");
                 return ExitCode::from(2);
             }
@@ -46,8 +45,15 @@ fn main() -> ExitCode {
         }
     }
     if args.is_empty() {
-        eprint!("{USAGE}");
-        return ExitCode::from(2);
+        // Rather than wait silently on a terminal, explain.
+        if io::stdin().is_terminal() {
+            eprint!("{USAGE}");
+            return ExitCode::from(2);
+        }
+        let report = format_file(None, check);
+        let written = io::stdout().write_all(report.stdout.as_bytes()).is_ok();
+        eprint!("{}", report.stderr);
+        return if report.ok && written { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     let mut files = Vec::new();
     let mut ok = true;
@@ -123,7 +129,7 @@ fn format_all(files: &[PathBuf], check: bool, mut each: impl FnMut(Report)) {
                     loop {
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some(file) = files.get(i) else { break };
-                        let _ = tx.send((i, format_file(file, check)));
+                        let _ = tx.send((i, format_file(Some(file), check)));
                     }
                 })
                 .expect("spawn a formatting thread");
@@ -141,14 +147,16 @@ fn format_all(files: &[PathBuf], check: bool, mut each: impl FnMut(Report)) {
     });
 }
 
-/// Format one file in place (`-`: stdin to stdout), or with `check`, list
-/// it if formatting would change it. Fails on any error, or on a change
-/// found by `check`.
-fn format_file(path: &Path, check: bool) -> Report {
+/// Format one file in place (`None`: stdin to stdout), or with `check`,
+/// list it if formatting would change it. Fails on any error, or on a
+/// change found by `check`.
+fn format_file(path: Option<&Path>, check: bool) -> Report {
     let mut r = Report::default();
-    let stdin = path == Path::new("-");
-    let name = if stdin { "<stdin>".into() } else { path.display().to_string() };
-    let bytes = if stdin { io::read_to_string(io::stdin()).map(String::into_bytes) } else { fs::read(path) };
+    let name = path.map_or("<stdin>".into(), |p| p.display().to_string());
+    let bytes = match path {
+        Some(path) => fs::read(path),
+        None => io::read_to_string(io::stdin()).map(String::into_bytes),
+    };
     let src = match bytes.map(String::from_utf8) {
         Ok(Ok(s)) => s,
         Ok(Err(_)) => {
@@ -174,14 +182,16 @@ fn format_file(path: &Path, check: bool) -> Report {
             let _ = writeln!(r.stdout, "{name}");
         }
         r.ok = out == src;
-    } else if stdin {
-        r.stdout = out;
-        r.ok = true;
-    } else if out != src
-        && let Err(e) = write_atomic(path, &out)
-    {
-        let _ = writeln!(r.stderr, "{name}: {e}");
+    } else if let Some(path) = path {
+        if out != src
+            && let Err(e) = write_atomic(path, &out)
+        {
+            let _ = writeln!(r.stderr, "{name}: {e}");
+        } else {
+            r.ok = true;
+        }
     } else {
+        r.stdout = out;
         r.ok = true;
     }
     r

@@ -7,8 +7,8 @@ fn iron(args: &[&Path]) -> Output {
 }
 
 #[test]
-fn no_args_exits_2() {
-    assert_eq!(iron(&[]).status.code(), Some(2));
+fn dash_is_an_unknown_option() {
+    assert_eq!(iron(&[Path::new("-")]).status.code(), Some(2));
 }
 
 #[test]
@@ -157,14 +157,14 @@ fn iron_stdin(args: &[&str], input: &[u8]) -> Output {
 }
 
 #[test]
-fn dash_formats_stdin_to_stdout() {
-    let out = iron_stdin(&["-"], b"fn f(){}");
+fn no_args_formats_stdin_to_stdout() {
+    let out = iron_stdin(&[], b"fn f(){}");
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(out.stdout, b"fn f() {}\n");
     // Already formatted input is echoed.
-    assert_eq!(iron_stdin(&["-"], b"fn f() {}\n").stdout, b"fn f() {}\n");
+    assert_eq!(iron_stdin(&[], b"fn f() {}\n").stdout, b"fn f() {}\n");
 
-    let out = iron_stdin(&["-"], b"fn f( {");
+    let out = iron_stdin(&[], b"fn f( {");
     assert_eq!(out.status.code(), Some(1));
     assert!(out.stdout.is_empty());
     assert!(String::from_utf8_lossy(&out.stderr).contains("<stdin>:1:6:"));
@@ -172,10 +172,10 @@ fn dash_formats_stdin_to_stdout() {
 
 #[test]
 fn check_on_stdin_prints_only_the_name() {
-    let out = iron_stdin(&["--check", "-"], b"fn f(){}");
+    let out = iron_stdin(&["--check"], b"fn f(){}");
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(out.stdout, b"<stdin>\n");
-    let out = iron_stdin(&["--check", "-"], b"fn f() {}\n");
+    let out = iron_stdin(&["--check"], b"fn f() {}\n");
     assert_eq!(out.status.code(), Some(0));
     assert!(out.stdout.is_empty());
 }
