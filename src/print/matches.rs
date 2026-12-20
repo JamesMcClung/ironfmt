@@ -20,8 +20,10 @@ pub(crate) fn arm(p: &mut Printer, n: &SyntaxNode) {
                 SyntaxKind::FAT_ARROW => {
                     p.space();
                     p.token("=>");
-                    let broken =
-                        elements[i + 1..].iter().take_while(|e| e.as_node().is_none()).any(trivia::is_break);
+                    let broken = elements[i + 1..]
+                        .iter()
+                        .take_while(|e| e.as_node().is_none())
+                        .any(trivia::is_break);
                     if broken {
                         after_arrow = Some(p.open(p.line_indent()));
                     }

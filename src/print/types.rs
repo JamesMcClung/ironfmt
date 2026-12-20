@@ -43,8 +43,12 @@ pub(crate) const KINDS: &[SyntaxKind] = &[
 ];
 
 /// Printed with no spaces at all (`-1`, `!x`, `a..b`, `1..=5`).
-const TIGHT: &[SyntaxKind] =
-    &[SyntaxKind::PREFIX_EXPR, SyntaxKind::RANGE_EXPR, SyntaxKind::RANGE_PAT, SyntaxKind::LITERAL_PAT];
+const TIGHT: &[SyntaxKind] = &[
+    SyntaxKind::PREFIX_EXPR,
+    SyntaxKind::RANGE_EXPR,
+    SyntaxKind::RANGE_PAT,
+    SyntaxKind::LITERAL_PAT,
+];
 
 /// No space after these.
 const GLUE_AFTER: &[SyntaxKind] = &[
