@@ -25,7 +25,8 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
     }
     let mut first = true;
     let mut open = None;
-    // A `/* c */` right before a statement, on the same line, starts its line.
+    // A `/* c */` right before a statement, on the same line, starts its
+    // line; so does one right after `{`.
     let mut comment_leads = false;
     for el in n.children_with_tokens() {
         match &el {
@@ -38,9 +39,11 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
             NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
                 SyntaxKind::COMMENT => {
-                    let next = std::iter::successors(t.next_sibling_or_token(), |el| el.next_sibling_or_token())
-                        .find(|el| !el.kind().is_trivia());
-                    if !trivia::ends_line(t) && next.as_ref().is_some_and(|el| el.as_node().is_some()) {
+                    let el = SyntaxElement::from(t.clone());
+                    let next = trivia::sibling(&el, SyntaxElement::next_sibling_or_token);
+                    let prev = trivia::sibling(&el, SyntaxElement::prev_sibling_or_token);
+                    let after_open = prev.is_some_and(|el| el.kind() == SyntaxKind::L_CURLY);
+                    if !trivia::ends_line(t) && (after_open || next.is_some_and(|el| el.as_node().is_some())) {
                         p.newline();
                         comment_leads = true;
                     }

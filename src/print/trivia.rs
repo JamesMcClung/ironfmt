@@ -95,6 +95,11 @@ pub(crate) fn trailing_comment_after(el: &SyntaxElement) -> bool {
         .is_some_and(|t| t.kind() == SyntaxKind::COMMENT && ends_line(&t) && newlines_before(&t.clone().into()) == 0)
 }
 
+/// The nearest sibling in one direction that isn't trivia.
+pub(crate) fn sibling(el: &SyntaxElement, step: fn(&SyntaxElement) -> Option<SyntaxElement>) -> Option<SyntaxElement> {
+    std::iter::successors(step(el), step).find(|el| !el.kind().is_trivia())
+}
+
 /// Line break before an item or statement: keep at most one blank line.
 pub(crate) fn separator(p: &mut Printer, el: &SyntaxElement) {
     if newlines_before(el) >= 2 {
