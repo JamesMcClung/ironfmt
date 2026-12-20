@@ -10,6 +10,7 @@ I got tired of `rustfmt`'s disrespect for magic commas and the general insistenc
 
 ## Installation
 ```sh
+# install to ~/.cargo/bin
 cargo install ironfmt
 ```
 
@@ -17,16 +18,16 @@ cargo install ironfmt
 `ironfmt` edits (or "irons", if you will) files in-place and traverses directories recursively, editing all `.rs` files it finds. It skips `target/` and hidden directories.
 
 ```sh
-# Format a list of files
+# format a list of files
 ironfmt file1.rs file2.rs
 
-# Recursively format every .rs file in a directory
+# recursively format every .rs file in a directory
 ironfmt src/
 
-# With --check: change nothing, but if any files would have changed, list them and exit 1 (for CI)
+# with --check: change nothing, but if any files would have changed, list them and exit 1 (for CI)
 ironfmt --check .
 
-# With no args: read stdin, and write the formatted code to stdout (for editors)
+# with no args: read stdin, and write the formatted code to stdout (for editors)
 ironfmt < file.rs
 ```
 
@@ -34,6 +35,18 @@ Other flags:
 - `-h`, `--help`: display a help message
 - `-V`, `--version`: print the version
 - `--`: treat every later argument as a path
+
+### VS Code Autoformat
+Have this in your VS Code `settings.json` (requires the [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer) extension):
+```json
+    // actually use ironfmt
+    "rust-analyzer.rustfmt.overrideCommand": ["ironfmt"],
+    // configure VS Code to format rust code automatically on save
+    "[rust]": {
+        "editor.defaultFormatter": "rust-lang.rust-analyzer",
+        "editor.formatOnSave": true
+    }
+```
 
 ## Alloys
 `ironfmt` may be extended in the future with optional features, or "alloys". Here are some possibilities:
