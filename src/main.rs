@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use std::{fs, io, thread};
 
 const USAGE: &str = "\
-usage: iron [--check] [files or directories]...
+usage: ironfmt [--check] [files or directories]...
 
 Formats .rs files in place. Directories are searched recursively, skipping
 `target` and hidden directories. With no paths, formats stdin to stdout.
@@ -34,11 +34,11 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             Some("-V" | "--version") => {
-                println!("iron {}", env!("CARGO_PKG_VERSION"));
+                println!("ironfmt {}", env!("CARGO_PKG_VERSION"));
                 return ExitCode::SUCCESS;
             }
             Some(flag) if flag.starts_with('-') => {
-                eprint!("iron: unknown option {flag}\n\n{USAGE}");
+                eprint!("ironfmt: unknown option {flag}\n\n{USAGE}");
                 return ExitCode::from(2);
             }
             _ => args.push(PathBuf::from(arg)),
