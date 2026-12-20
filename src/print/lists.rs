@@ -1,8 +1,8 @@
 //! Comma-separated lists: the trailing comma decides the layout.
 //!
-//! - trailing comma (or a comment inside) → one item per line, delimiters on
-//!   their own lines; commas stay exactly as written (a comment-forced explode
-//!   leaves the last item without one);
+//! - trailing comma (or a comment inside, unless it's an inline `/* … */`)
+//!   → one item per line, delimiters on their own lines; commas stay exactly
+//!   as written (a comment-forced explode leaves the last item without one);
 //! - otherwise → all on one line.
 //!
 //! Exceptions: a 1-tuple's required comma (`(a,)`) is not a signal, and
@@ -188,7 +188,7 @@ fn print_tight(p: &mut Printer, elements: &[SyntaxElement]) {
 }
 
 fn explodes(n: &SyntaxNode, inner: &[SyntaxElement]) -> bool {
-    if inner.iter().any(|el| el.kind() == SyntaxKind::COMMENT) {
+    if inner.iter().filter_map(|el| el.as_token()).any(|t| t.kind() == SyntaxKind::COMMENT && !trivia::is_inline(t)) {
         return true;
     }
     if ATTR_BREAK_LISTS.contains(&n.kind()) && inner.iter().filter_map(|el| el.as_node()).any(attr_then_break) {

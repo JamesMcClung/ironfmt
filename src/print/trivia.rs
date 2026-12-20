@@ -31,10 +31,7 @@ pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
         _ => p.blank_line(),
     }
     p.raw(tok.text());
-    let newlines_after = tok
-        .next_token()
-        .filter(|t| t.kind() == SyntaxKind::WHITESPACE)
-        .map_or(0, |t| t.text().matches('\n').count());
+    let newlines_after = newlines_after(tok);
     if newlines_after > 1 && is_leading(tok) {
         p.blank_line();
     } else if !block || newlines_after == 1 {
@@ -50,6 +47,22 @@ pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
 /// The nearest token in one direction that isn't whitespace.
 fn non_whitespace(tok: &SyntaxToken, step: fn(&SyntaxToken) -> Option<SyntaxToken>) -> Option<SyntaxToken> {
     std::iter::successors(step(tok), step).find(|t| t.kind() != SyntaxKind::WHITESPACE)
+}
+
+fn newlines_after(tok: &SyntaxToken) -> usize {
+    tok.next_token().filter(|t| t.kind() == SyntaxKind::WHITESPACE).map_or(0, |t| t.text().matches('\n').count())
+}
+
+/// Whether a comment ends its line: a line comment, or a block comment the
+/// author followed with a line break.
+pub(crate) fn ends_line(tok: &SyntaxToken) -> bool {
+    !tok.text().starts_with("/*") || newlines_after(tok) > 0
+}
+
+/// Whether a comment sits inline (`a /* c */ b`): a block comment with no
+/// line break on either side.
+pub(crate) fn is_inline(tok: &SyntaxToken) -> bool {
+    !ends_line(tok) && newlines_before(&tok.clone().into()) == 0
 }
 
 /// Line break before an item or statement: keep at most one blank line.
