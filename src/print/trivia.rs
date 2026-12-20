@@ -17,11 +17,15 @@ pub(crate) fn newlines_before(el: &SyntaxElement) -> usize {
 }
 
 /// Emit a comment where the author put it: on its own line if it started
-/// one, otherwise after a space; likewise after it. A line comment always
-/// ends its line. A blank line after a comment is kept only when the comment
+/// one, otherwise after a space; likewise after it, except that a block
+/// comment hugs `(`/`[` before it and `,`/`;`/`)`/`]` after it (`(/* c */ a`,
+/// `a /* c */,`). A line comment always ends its line. A blank line after a comment is kept only when the comment
 /// leads an item or field (then it separates the two).
 pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
+    let hugs = |t: Option<SyntaxToken>, kinds: &[SyntaxKind]| t.is_some_and(|t| kinds.contains(&t.kind()));
+    let block = tok.text().starts_with("/*");
     match newlines_before(&tok.clone().into()) {
+        0 if block && hugs(non_whitespace(tok, SyntaxToken::prev_token), &[SyntaxKind::L_PAREN, SyntaxKind::L_BRACK]) => {}
         0 => p.space(),
         1 => p.newline(),
         _ => p.blank_line(),
@@ -33,11 +37,19 @@ pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
         .map_or(0, |t| t.text().matches('\n').count());
     if newlines_after > 1 && is_leading(tok) {
         p.blank_line();
-    } else if tok.text().starts_with("//") || newlines_after == 1 {
+    } else if !block || newlines_after == 1 {
         p.newline();
-    } else {
+    } else if !hugs(
+        non_whitespace(tok, SyntaxToken::next_token),
+        &[SyntaxKind::COMMA, SyntaxKind::SEMICOLON, SyntaxKind::R_PAREN, SyntaxKind::R_BRACK],
+    ) {
         p.space();
     }
+}
+
+/// The nearest token in one direction that isn't whitespace.
+fn non_whitespace(tok: &SyntaxToken, step: fn(&SyntaxToken) -> Option<SyntaxToken>) -> Option<SyntaxToken> {
+    std::iter::successors(step(tok), step).find(|t| t.kind() != SyntaxKind::WHITESPACE)
 }
 
 /// Line break before an item or statement: keep at most one blank line.
