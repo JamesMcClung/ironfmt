@@ -89,8 +89,9 @@ fn line_before(p: &mut Printer, el: &SyntaxElement, first: &mut bool) {
 
 /// A block the author wrote on one line holding a single expression (or only
 /// a block comment) stays on one line (`|x| { x + 1 }`, `A => { /* no op */ }`,
-/// `if a { 1 } else { 2 }`); returns that expression or comment. Function and loop bodies and statement blocks never
-/// qualify; an if/else chain qualifies only as a whole.
+/// `if a { 1 } else { 2 }`); returns that expression or comment. Function and
+/// loop bodies and statement blocks never qualify; an if/else chain qualifies
+/// only as a whole.
 fn one_line_body(n: &SyntaxNode) -> Option<SyntaxElement> {
     let block = n.parent().filter(|b| b.kind() == SyntaxKind::BLOCK_EXPR)?;
     let owner = block.parent()?;
