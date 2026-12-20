@@ -86,6 +86,15 @@ pub(crate) fn is_inline(tok: &SyntaxToken) -> bool {
     !ends_line(tok) && newlines_before(&tok.clone().into()) == 0
 }
 
+/// Whether a comment trailing `el`'s line follows it (`#[a] // c`), so the
+/// line break comes after the comment, not before.
+pub(crate) fn trailing_comment_after(el: &SyntaxElement) -> bool {
+    std::iter::successors(el.next_sibling_or_token(), |el| el.next_sibling_or_token())
+        .find(|el| el.kind() != SyntaxKind::WHITESPACE)
+        .and_then(|el| el.into_token())
+        .is_some_and(|t| t.kind() == SyntaxKind::COMMENT && ends_line(&t) && newlines_before(&t.clone().into()) == 0)
+}
+
 /// Line break before an item or statement: keep at most one blank line.
 pub(crate) fn separator(p: &mut Printer, el: &SyntaxElement) {
     if newlines_before(el) >= 2 {

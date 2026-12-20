@@ -182,7 +182,7 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
         // Attributes on items/statements get their own line; on a closure
         // (an expression, often inside an argument list) they stay inline,
         // as on a field of a one-line field list.
-        if is_attr(kind) && !attrs_inline(n) {
+        if is_attr(kind) && !attrs_inline(n) && !trivia::trailing_comment_after(&el) {
             p.newline();
         }
     }
