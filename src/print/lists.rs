@@ -112,7 +112,7 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
     let mut after_comma = false;
     // A `/* c */` right before an item, on the same line, starts the item's line.
     let mut comment_leads_item = false;
-    for (i, el) in inner.iter().enumerate() {
+    for el in inner {
         match el {
             NodeOrToken::Node(item) => {
                 if after_dot2 {
@@ -135,8 +135,7 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
             NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
                 SyntaxKind::COMMENT => {
-                    let next = inner[i + 1..].iter().find(|el| !el.kind().is_trivia());
-                    if explode && !after_dot2 && !trivia::ends_line(t) && next.is_some_and(|el| el.as_node().is_some()) {
+                    if explode && !after_dot2 && trivia::leads_node(t) {
                         p.newline();
                         comment_leads_item = true;
                     }

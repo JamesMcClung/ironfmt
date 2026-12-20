@@ -99,6 +99,11 @@ pub(crate) fn trailing_comment_after(el: &SyntaxElement) -> bool {
     }
 }
 
+/// Whether a comment leads the node after it on its line (`/* c */ b`).
+pub(crate) fn leads_node(tok: &SyntaxToken) -> bool {
+    !ends_line(tok) && sibling(&tok.clone().into(), SyntaxElement::next_sibling_or_token).is_some_and(|el| el.as_node().is_some())
+}
+
 /// The nearest sibling in one direction that isn't trivia.
 pub(crate) fn sibling(el: &SyntaxElement, step: fn(&SyntaxElement) -> Option<SyntaxElement>) -> Option<SyntaxElement> {
     std::iter::successors(step(el), step).find(|el| !el.kind().is_trivia())

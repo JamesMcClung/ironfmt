@@ -42,11 +42,9 @@ pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
             NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
                 SyntaxKind::COMMENT => {
-                    let el = SyntaxElement::from(t.clone());
-                    let next = trivia::sibling(&el, SyntaxElement::next_sibling_or_token);
-                    let prev = trivia::sibling(&el, SyntaxElement::prev_sibling_or_token);
-                    let after_open = prev.is_some_and(|el| el.kind() == SyntaxKind::L_CURLY);
-                    if !trivia::ends_line(t) && (after_open || next.is_some_and(|el| el.as_node().is_some())) {
+                    let after_open = trivia::sibling(&el, SyntaxElement::prev_sibling_or_token)
+                        .is_some_and(|el| el.kind() == SyntaxKind::L_CURLY);
+                    if trivia::leads_node(t) || (after_open && !trivia::ends_line(t)) {
                         p.newline();
                         comment_leads = true;
                     }
