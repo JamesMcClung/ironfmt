@@ -17,15 +17,15 @@ pub(crate) fn newlines_before(el: &SyntaxElement) -> usize {
 }
 
 /// Emit a comment where the author put it: on its own line if it started
-/// one, otherwise after a space; likewise after it, except that a block
-/// comment hugs `(`/`[` before it and `,`/`;`/`)`/`]` after it (`(/* c */ a`,
-/// `a /* c */,`). A line comment always ends its line. A blank line after a comment is kept only when the comment
-/// leads an item or field (then it separates the two).
+/// one, otherwise after a space; likewise after it. A line comment always
+/// ends its line. A block comment hugs the delimiters Iron prints tight
+/// (`(/* c */ a`, `a /* c */,`, `!/* c */ x`; see `hugs_before`/`hugs_after`).
+/// A blank line after a comment is kept only when the comment leads an item
+/// or field (then it separates the two).
 pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
-    let hugs = |t: Option<SyntaxToken>, kinds: &[SyntaxKind]| t.is_some_and(|t| kinds.contains(&t.kind()));
     let block = tok.text().starts_with("/*");
     match newlines_before(&tok.clone().into()) {
-        0 if block && hugs(non_whitespace(tok, SyntaxToken::prev_token), &[SyntaxKind::L_PAREN, SyntaxKind::L_BRACK]) => {}
+        0 if block && non_whitespace(tok, SyntaxToken::prev_token).is_some_and(|t| hugs_before(&t)) => {}
         0 => p.space(),
         1 => p.newline(),
         _ => p.blank_line(),
@@ -36,11 +36,32 @@ pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
         p.blank_line();
     } else if !block || newlines_after > 0 {
         p.newline();
-    } else if !hugs(
-        non_whitespace(tok, SyntaxToken::next_token),
-        &[SyntaxKind::COMMA, SyntaxKind::SEMICOLON, SyntaxKind::R_PAREN, SyntaxKind::R_BRACK],
-    ) {
+    } else if !non_whitespace(tok, SyntaxToken::next_token).is_some_and(|t| hugs_after(&t)) {
         p.space();
+    }
+}
+
+/// Whether a block comment right after `t` follows it without a space:
+/// openers and prefix operators.
+fn hugs_before(t: &SyntaxToken) -> bool {
+    let parent = t.parent().map(|n| n.kind());
+    match t.kind() {
+        SyntaxKind::L_PAREN | SyntaxKind::L_BRACK => true,
+        SyntaxKind::L_ANGLE => parent != Some(SyntaxKind::BIN_EXPR),
+        SyntaxKind::BANG | SyntaxKind::AMP | SyntaxKind::STAR | SyntaxKind::MINUS => {
+            matches!(parent, Some(SyntaxKind::PREFIX_EXPR | SyntaxKind::REF_EXPR))
+        }
+        _ => false,
+    }
+}
+
+/// Whether a block comment right before `t` precedes it without a space:
+/// closers, separators and `?`.
+fn hugs_after(t: &SyntaxToken) -> bool {
+    match t.kind() {
+        SyntaxKind::COMMA | SyntaxKind::SEMICOLON | SyntaxKind::R_PAREN | SyntaxKind::R_BRACK | SyntaxKind::QUESTION => true,
+        SyntaxKind::R_ANGLE => t.parent().is_none_or(|n| n.kind() != SyntaxKind::BIN_EXPR),
+        _ => false,
     }
 }
 
