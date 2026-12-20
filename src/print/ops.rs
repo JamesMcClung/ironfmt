@@ -22,9 +22,7 @@ pub(crate) fn binary(p: &mut Printer, n: &SyntaxNode) {
 /// between alternatives puts every `|` on its own line — but, as in rustfmt,
 /// at the pattern's own indent, so a leading `|` lines up with the rest.
 pub(crate) fn or_pat(p: &mut Printer, n: &SyntaxNode) {
-    let explode = n
-        .children_with_tokens()
-        .any(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
+    let explode = n.children_with_tokens().any(|el| trivia::is_break(&el));
     print_group(p, n.children_with_tokens().collect(), explode, false);
 }
 
@@ -97,7 +95,7 @@ fn explodes(n: &SyntaxNode) -> bool {
     let Some(level) = precedence(n) else { return false };
     group_elements(n, level).iter().any(|el| match el {
         NodeOrToken::Node(operand) => precedence(operand).is_some() && explodes(operand),
-        NodeOrToken::Token(t) => t.kind() == SyntaxKind::WHITESPACE && t.text().contains('\n'),
+        NodeOrToken::Token(_) => trivia::is_break(el),
     })
 }
 

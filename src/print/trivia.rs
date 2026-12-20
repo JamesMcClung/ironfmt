@@ -16,6 +16,11 @@ pub(crate) fn newlines_before(el: &SyntaxElement) -> usize {
     }
 }
 
+/// Whether `el` is whitespace holding a line break.
+pub(crate) fn is_break(el: &SyntaxElement) -> bool {
+    el.as_token().is_some_and(|t| t.kind() == SyntaxKind::WHITESPACE && t.text().contains('\n'))
+}
+
 /// Emit a comment where the author put it: on its own line if it started
 /// one, otherwise after a space; likewise after it. A line comment always
 /// ends its line. A block comment hugs the delimiters Iron prints tight

@@ -214,7 +214,7 @@ fn explodes(n: &SyntaxNode, inner: &[SyntaxElement]) -> bool {
     }
     let has_rest = inner.iter().any(|el| matches!(el.kind(), SyntaxKind::DOT2 | SyntaxKind::REST_PAT));
     if RECORDS.contains(&n.kind()) && has_rest {
-        return inner.iter().any(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
+        return inner.iter().any(trivia::is_break);
     }
     let trailing_comma = inner.iter().filter(|el| !el.kind().is_trivia()).last().is_some_and(|el| el.kind() == SyntaxKind::COMMA);
     let items = inner.iter().filter(|el| el.as_node().is_some()).count();

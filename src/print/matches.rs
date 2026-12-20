@@ -25,7 +25,7 @@ pub(crate) fn arm(p: &mut Printer, n: &SyntaxNode) {
                     let body_at = elements[i + 1..].iter().position(|e| e.as_node().is_some());
                     let broken = elements[i + 1..i + 1 + body_at.unwrap_or(0)]
                         .iter()
-                        .any(|e| e.kind() == SyntaxKind::WHITESPACE && e.to_string().contains('\n'));
+                        .any(trivia::is_break);
                     if broken {
                         after_arrow = Some(p.open(p.line_indent()));
                     }

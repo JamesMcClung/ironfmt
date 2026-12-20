@@ -119,9 +119,7 @@ fn space_between(parent: SyntaxKind, prev: &SyntaxElement, next: &SyntaxElement)
 /// `A + B`: like an operator chain, exploded iff the author broke a line
 /// between bounds.
 pub(crate) fn bounds(p: &mut Printer, n: &SyntaxNode) {
-    let explode = n
-        .children_with_tokens()
-        .any(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
+    let explode = n.children_with_tokens().any(|el| trivia::is_break(&el));
     ops::print_group(p, n.children_with_tokens().collect(), explode, true);
 }
 
@@ -136,7 +134,7 @@ pub(crate) fn where_explodes(n: &SyntaxNode) -> bool {
         .iter()
         .skip_while(|el| el.kind() != SyntaxKind::WHERE_KW)
         .nth(1)
-        .is_some_and(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
+        .is_some_and(trivia::is_break);
     trailing_comma || comment || break_after_where
 }
 
