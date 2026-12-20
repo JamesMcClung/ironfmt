@@ -196,7 +196,7 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
     }
 }
 
-fn is_attr(kind: SyntaxKind) -> bool {
+pub(crate) fn is_attr(kind: SyntaxKind) -> bool {
     matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT)
 }
 

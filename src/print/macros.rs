@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use ra_ap_syntax::{AstNode, Edition, NodeOrToken, SourceFile, SyntaxKind, SyntaxNode, TextRange, TextSize};
 
-use super::{node, tree_id, trivia, verbatim, with_tree};
+use super::{is_attr, node, tree_id, trivia, verbatim, with_tree};
 use crate::printer::Printer;
 
 const STANDARD: &[&str] = &[
@@ -48,7 +48,7 @@ pub(crate) fn call(p: &mut Printer, n: &SyntaxNode) {
                 node(p, child);
                 // An item-level macro's attributes and doc comments get
                 // their own lines, as on any item.
-                if matches!(child.kind(), SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) {
+                if is_attr(child.kind()) {
                     p.newline();
                 }
             }
