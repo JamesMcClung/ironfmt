@@ -1,7 +1,11 @@
-use std::io::Write;
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::{fs, io};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
+use std::{fs, io, thread};
 
 const USAGE: &str = "\
 usage: iron [--check] <files or directories>...
@@ -54,9 +58,11 @@ fn main() -> ExitCode {
             files.push(arg.clone());
         }
     }
-    for file in &files {
-        ok &= format_file(file, check);
-    }
+    format_all(&files, check, |report| {
+        let written = io::stdout().write_all(report.stdout.as_bytes()).is_ok();
+        ok &= report.ok && written;
+        eprint!("{}", report.stderr);
+    });
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
@@ -93,53 +99,92 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> bool {
     ok
 }
 
-/// Format one file in place (`-`: stdin to stdout), or with `check`, print
-/// its name if formatting would change it. Returns false (after reporting)
-/// on any error, or on a change found by `check`.
-fn format_file(path: &Path, check: bool) -> bool {
+/// What formatting one file printed, and whether it succeeded.
+#[derive(Default)]
+struct Report {
+    ok: bool,
+    stdout: String,
+    stderr: String,
+}
+
+/// Format files on all cores, passing their reports to `each` in file order
+/// as they become ready.
+fn format_all(files: &[PathBuf], check: bool, mut each: impl FnMut(Report)) {
+    let next = AtomicUsize::new(0);
+    let (tx, rx) = mpsc::channel();
+    let workers = thread::available_parallelism().map_or(1, |n| n.get()).min(files.len());
+    thread::scope(|s| {
+        for _ in 0..workers {
+            let (tx, next) = (tx.clone(), &next);
+            // Deeply nested code recurses deeply: match the main thread's stack.
+            thread::Builder::new()
+                .stack_size(8 << 20)
+                .spawn_scoped(s, move || {
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(file) = files.get(i) else { break };
+                        let _ = tx.send((i, format_file(file, check)));
+                    }
+                })
+                .expect("spawn a formatting thread");
+        }
+        drop(tx);
+        let mut pending = HashMap::new();
+        let mut want = 0;
+        for (i, report) in rx {
+            pending.insert(i, report);
+            while let Some(report) = pending.remove(&want) {
+                each(report);
+                want += 1;
+            }
+        }
+    });
+}
+
+/// Format one file in place (`-`: stdin to stdout), or with `check`, list
+/// it if formatting would change it. Fails on any error, or on a change
+/// found by `check`.
+fn format_file(path: &Path, check: bool) -> Report {
+    let mut r = Report::default();
     let stdin = path == Path::new("-");
     let name = if stdin { "<stdin>".into() } else { path.display().to_string() };
     let bytes = if stdin { io::read_to_string(io::stdin()).map(String::into_bytes) } else { fs::read(path) };
     let src = match bytes.map(String::from_utf8) {
         Ok(Ok(s)) => s,
         Ok(Err(_)) => {
-            eprintln!("{name}: not valid UTF-8");
-            return false;
+            let _ = writeln!(r.stderr, "{name}: not valid UTF-8");
+            return r;
         }
         Err(e) => {
-            eprintln!("{name}: {e}");
-            return false;
+            let _ = writeln!(r.stderr, "{name}: {e}");
+            return r;
         }
     };
     let out = match iron::format(&src) {
         Ok(out) => out,
         Err(err) => {
             for (line, col, msg) in &err.errors {
-                eprintln!("{name}:{line}:{col}: {msg}");
+                let _ = writeln!(r.stderr, "{name}:{line}:{col}: {msg}");
             }
-            return false;
+            return r;
         }
     };
     if check {
         if out != src {
-            println!("{name}");
+            let _ = writeln!(r.stdout, "{name}");
         }
-        return out == src;
-    }
-    let written = if stdin {
-        io::stdout().write_all(out.as_bytes())
-    } else if out != src {
-        write_atomic(path, &out)
+        r.ok = out == src;
+    } else if stdin {
+        r.stdout = out;
+        r.ok = true;
+    } else if out != src
+        && let Err(e) = write_atomic(path, &out)
+    {
+        let _ = writeln!(r.stderr, "{name}: {e}");
     } else {
-        Ok(())
-    };
-    match written {
-        Ok(()) => true,
-        Err(e) => {
-            eprintln!("{name}: {e}");
-            false
-        }
+        r.ok = true;
     }
+    r
 }
 
 /// Replace a file's contents without ever leaving it truncated or half
