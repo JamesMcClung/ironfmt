@@ -198,9 +198,7 @@ fn is_attr(kind: SyntaxKind) -> bool {
 /// Whether what follows a comment continues the expression or signature
 /// (`return // c` / `x`), so it indents one level.
 fn continues(comment: &SyntaxElement) -> bool {
-    std::iter::successors(comment.next_sibling_or_token(), |el| el.next_sibling_or_token())
-        .find(|el| !el.kind().is_trivia())
-        .is_some_and(|el| continues_at(&el))
+    trivia::sibling(comment, SyntaxElement::next_sibling_or_token).is_some_and(|el| continues_at(&el))
 }
 
 /// Whether `el` can be a continuation line. Bodies (`{`), `else`, and the
