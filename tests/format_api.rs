@@ -1,12 +1,12 @@
 #[test]
 fn canonical_source_is_returned_unchanged() {
     let src = "fn main() {\n    foo(\n        a,\n        b,\n    );\n}\n";
-    assert_eq!(iron::format(src).unwrap(), src);
+    assert_eq!(ironfmt::format(src).unwrap(), src);
 }
 
 #[test]
 fn parse_error_is_reported_with_position() {
-    let err = iron::format("fn f( {\n").unwrap_err();
+    let err = ironfmt::format("fn f( {\n").unwrap_err();
     assert!(!err.errors.is_empty());
     assert_eq!((err.errors[0].0, err.errors[0].1), (1, 6));
     assert!(err.to_string().starts_with("1:6: "));
@@ -16,7 +16,7 @@ fn parse_error_is_reported_with_position() {
 fn crlf_with_comments_and_multiline_strings() {
     let src = "// c\r\nfn f() {\r\n    let s = \"a\r\nb\"; /* x\r\n */\r\n}\r\n";
     assert_eq!(
-        iron::format(src).unwrap(),
+        ironfmt::format(src).unwrap(),
         "// c\nfn f() {\n    let s = \"a\nb\"; /* x\n */\n}\n"
     );
 }
@@ -33,7 +33,7 @@ fn deeply_nested_one_line_blocks_format_quickly() {
     }
     let src = format!("fn f() {{\n    let x = {ifs};\n    let y = {closures};\n}}\n");
     let start = std::time::Instant::now();
-    let out = iron::format(&src).unwrap();
+    let out = ironfmt::format(&src).unwrap();
     assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
     assert_eq!(out, src);
 }
@@ -48,7 +48,7 @@ fn many_attributed_fields_format_quickly() {
     }
     src.push_str("}\n");
     let start = std::time::Instant::now();
-    let out = iron::format(&src).unwrap();
+    let out = ironfmt::format(&src).unwrap();
     assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
     assert_eq!(out, src);
 }
@@ -67,7 +67,7 @@ fn many_and_nested_macros_format_quickly() {
     }
     src.push_str("}\n");
     let start = std::time::Instant::now();
-    let out = iron::format(&src).unwrap();
+    let out = ironfmt::format(&src).unwrap();
     assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
     assert_eq!(out, src);
 }

@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 fn iron(args: &[&Path]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_iron")).args(args).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_ironfmt")).args(args).output().unwrap()
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn double_dash_ends_options() {
     let dir = tempfile::tempdir().unwrap();
     let f = dir.path().join("-x.rs");
     fs::write(&f, "fn f(){}").unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_iron")).current_dir(dir.path()).args(["--", "-x.rs"]).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_ironfmt")).current_dir(dir.path()).args(["--", "-x.rs"]).output().unwrap();
     assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
     assert_eq!(fs::read_to_string(&f).unwrap(), "fn f() {}\n");
 }
@@ -133,19 +133,19 @@ fn check_lists_files_that_would_change_and_writes_nothing() {
     let tidy = dir.path().join("tidy.rs");
     fs::write(&ugly, "fn f(){}").unwrap();
     fs::write(&tidy, "fn f() {}\n").unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_iron")).arg("--check").arg(dir.path()).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_ironfmt")).arg("--check").arg(dir.path()).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(String::from_utf8_lossy(&out.stdout), format!("{}\n", ugly.display()));
     assert_eq!(fs::read_to_string(&ugly).unwrap(), "fn f(){}");
 
-    let out = Command::new(env!("CARGO_BIN_EXE_iron")).arg("--check").arg(&tidy).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_ironfmt")).arg("--check").arg(&tidy).output().unwrap();
     assert_eq!(out.status.code(), Some(0));
     assert!(out.stdout.is_empty());
 }
 
 fn iron_stdin(args: &[&str], input: &[u8]) -> Output {
     use std::io::Write;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_iron"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ironfmt"))
         .args(args)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())

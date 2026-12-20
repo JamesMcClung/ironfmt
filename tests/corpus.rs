@@ -17,7 +17,7 @@ fn corpus() {
     let (mut checked, mut failures) = (0, Vec::new());
     for path in &files {
         let Ok(input) = std::fs::read_to_string(path) else { continue };
-        let Ok(output) = iron::format(&input) else { continue };
+        let Ok(output) = ironfmt::format(&input) else { continue };
         checked += 1;
         if let Err(e) = support::check_invariants(&input, &output) {
             failures.push(format!("{}: {e}", path.display()));

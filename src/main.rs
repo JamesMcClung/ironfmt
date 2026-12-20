@@ -168,7 +168,7 @@ fn format_file(path: Option<&Path>, check: bool) -> Report {
             return r;
         }
     };
-    let out = match iron::format(&src) {
+    let out = match ironfmt::format(&src) {
         Ok(out) => out,
         Err(err) => {
             for (line, col, msg) in &err.errors {

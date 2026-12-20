@@ -1,5 +1,5 @@
 [package]
-name = "iron"
+name = "ironfmt"
 version = "0.1.0"
 edition = "2024"
 description = "A rust code formatter that breaks lines where you want."
