@@ -39,7 +39,7 @@ pub(crate) fn arm(p: &mut Printer, n: &SyntaxNode) {
                     p.space();
                 }
                 node(p, child);
-                if child.kind() == SyntaxKind::ATTR {
+                if child.kind() == SyntaxKind::ATTR && !trivia::trailing_comment_after(el) {
                     p.newline();
                 }
                 if seen_arrow && let Some(o) = after_arrow.take() {
