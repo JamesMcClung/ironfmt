@@ -54,7 +54,7 @@ pub fn check_invariants(input: &str, output: &str) -> Result<(), String> {
     if a != b {
         return Err(format!("comments changed\n{}", diff(&(a.join("\n") + "\n"), &(b.join("\n") + "\n"))));
     }
-    match iron::format(output) {
+    match ironfmt::format(output) {
         Ok(again) if again == output => Ok(()),
         Ok(again) => Err(format!("not idempotent\n{}", diff(output, &again))),
         Err(e) => Err(format!("output does not parse\n{e}")),

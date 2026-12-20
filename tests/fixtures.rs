@@ -52,7 +52,7 @@ fn fixtures() {
             Some(p) => std::fs::read_to_string(p).unwrap_or_default(),
             None => input.clone(),
         };
-        let actual = match iron::format(&input) {
+        let actual = match ironfmt::format(&input) {
             Ok(s) => s,
             Err(e) => {
                 failures.push(format!("{rel}: parse error\n{e}"));
@@ -89,7 +89,7 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
 #[test]
 fn crlf_becomes_lf() {
     assert_eq!(
-        iron::format("fn a() {}\r\n\r\n\r\nfn b() {}\r\n").unwrap(),
+        ironfmt::format("fn a() {}\r\n\r\n\r\nfn b() {}\r\n").unwrap(),
         "fn a() {}\n\nfn b() {}\n"
     );
 }
