@@ -34,7 +34,7 @@ pub(crate) fn comment(p: &mut Printer, tok: &SyntaxToken) {
     let newlines_after = newlines_after(tok);
     if newlines_after > 1 && is_leading(tok) {
         p.blank_line();
-    } else if !block || newlines_after == 1 {
+    } else if !block || newlines_after > 0 {
         p.newline();
     } else if !hugs(
         non_whitespace(tok, SyntaxToken::next_token),
