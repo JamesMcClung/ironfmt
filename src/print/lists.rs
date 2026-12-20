@@ -198,7 +198,15 @@ fn print_tight(p: &mut Printer, elements: &[SyntaxElement]) {
 }
 
 fn explodes(n: &SyntaxNode, inner: &[SyntaxElement]) -> bool {
-    if inner.iter().filter_map(|el| el.as_token()).any(|t| t.kind() == SyntaxKind::COMMENT && !trivia::is_inline(t)) {
+    // The parser attaches some comments to the next item (`a, // c` / `b`,
+    // `#[a] // c` / `b`), so look at each item's leading part too.
+    let leading = inner.iter().filter_map(|el| el.as_node()).flat_map(|item| {
+        item.children_with_tokens()
+            .take_while(|el| el.kind().is_trivia() || el.kind() == SyntaxKind::ATTR)
+            .filter_map(|el| el.into_token())
+    });
+    let mut comments = inner.iter().filter_map(|el| el.as_token()).cloned().chain(leading);
+    if comments.any(|t| t.kind() == SyntaxKind::COMMENT && !trivia::is_inline(&t)) {
         return true;
     }
     if ATTR_BREAK_LISTS.contains(&n.kind()) && inner.iter().filter_map(|el| el.as_node()).any(attr_then_break) {
