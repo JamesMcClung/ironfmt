@@ -34,3 +34,10 @@ enum E {
     #[allow(dead_code)] // unused
     A,
 }
+
+fn g() {
+    #[cfg(x)] // custom macro
+    m!(a, b);
+    #[cfg(x)] // standard macro
+    println!("{}", a);
+}
