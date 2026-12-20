@@ -33,17 +33,34 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
 /// measured the same way `Printer::line_indent` does.
 pub(crate) fn line_indent(tok: Option<SyntaxToken>) -> usize {
     let Some(tok) = tok else { return 0 };
-    let root = tok.parent_ancestors().last().expect("token has a parent");
     let offset = usize::from(tok.text_range().start());
+    with_lines(&tok.parent().expect("token has a parent"), |text, starts| {
+        let line = &text[starts[line_of(starts, offset)]..offset];
+        width(&line[..line.len() - line.trim_start_matches([' ', '\t']).len()])
+    })
+}
+
+/// Whether `n`'s text holds a line break.
+pub(crate) fn spans_lines(n: &SyntaxNode) -> bool {
+    let range = n.text_range();
+    with_lines(n, |_, starts| line_of(starts, range.start().into()) != line_of(starts, range.end().into()))
+}
+
+/// Index of the line holding `offset`, given the line start offsets.
+fn line_of(starts: &[usize], offset: usize) -> usize {
+    starts.partition_point(|&s| s <= offset) - 1
+}
+
+/// Run `f` on the text and line start offsets of `n`'s tree.
+fn with_lines<R>(n: &SyntaxNode, f: impl FnOnce(&str, &[usize]) -> R) -> R {
+    let root = n.ancestors().last().expect("ancestors include the node");
     LINES.with_borrow_mut(|lines| {
         let (text, starts) = lines.entry(root).or_insert_with_key(|root| {
             let text = root.text().to_string();
             let starts = std::iter::once(0).chain(text.match_indices('\n').map(|(i, _)| i + 1)).collect();
             (text, starts)
         });
-        let line_start = starts[starts.partition_point(|&s| s <= offset) - 1];
-        let line = &text[line_start..offset];
-        width(&line[..line.len() - line.trim_start_matches([' ', '\t']).len()])
+        f(text, starts)
     })
 }
 

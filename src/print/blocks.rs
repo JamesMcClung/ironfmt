@@ -2,7 +2,7 @@
 
 use ra_ap_syntax::{AstNode, NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode, TextRange};
 
-use super::{node, spaced, trivia};
+use super::{node, spaced, trivia, verbatim};
 use crate::printer::Printer;
 
 /// `{ stmts }`: empty → `{}`, otherwise one statement per line, at most one
@@ -97,7 +97,7 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxElement> {
     let owner = block.parent()?;
     match owner.kind() {
         SyntaxKind::CLOSURE_EXPR | SyntaxKind::MATCH_ARM | SyntaxKind::LET_ELSE => {
-            if n.text().contains_char('\n') {
+            if verbatim::spans_lines(n) {
                 return None;
             }
         }
@@ -107,7 +107,7 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxElement> {
                 .take_while(|a| a.kind() == SyntaxKind::IF_EXPR)
                 .last()
                 .unwrap_or(owner);
-            if top.text().contains_char('\n') || !if_chain_blocks(&top).all(|b| sole_element(&b).is_some()) {
+            if verbatim::spans_lines(&top) || !if_chain_blocks(&top).all(|b| sole_element(&b).is_some()) {
                 return None;
             }
         }
@@ -122,7 +122,7 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxElement> {
         // Any other block is an operand (`let a = unsafe { *p };`,
         // `Foo<{ N + 1 }>`, `f(async { x })`): the one-line rule applies.
         _ => {
-            if n.text().contains_char('\n') {
+            if verbatim::spans_lines(n) {
                 return None;
             }
         }
