@@ -87,10 +87,10 @@ pub(crate) fn glued(p: &mut Printer, n: &SyntaxNode) {
             }
             _ => {}
         }
-        if let Some(prev) = &prev {
-            if space_between(n.kind(), prev, &el) {
-                p.space();
-            }
+        if let Some(prev) = &prev
+            && space_between(n.kind(), prev, &el)
+        {
+            p.space();
         }
         match &el {
             NodeOrToken::Node(child) => node(p, child),
