@@ -92,9 +92,7 @@ pub(crate) fn trailing_comment_after(el: &SyntaxElement) -> bool {
     match std::iter::successors(el.next_sibling_or_token(), |el| el.next_sibling_or_token())
         .find(|el| el.kind() != SyntaxKind::WHITESPACE)
     {
-        Some(SyntaxElement::Token(t)) => {
-            t.kind() == SyntaxKind::COMMENT && ends_line(&t) && newlines_before(&t.clone().into()) == 0
-        }
+        Some(SyntaxElement::Token(t)) => is_trailing(&t),
         // The parser may attach the comment to the next node (`#[a] // c` / `m!();`).
         Some(SyntaxElement::Node(n)) => starts_with_trailing_comment(&n),
         None => false,
@@ -129,10 +127,10 @@ fn is_leading(tok: &SyntaxToken) -> bool {
 /// (`a, // c` or `x; // c`, attached by the parser to the next node). A
 /// block comment that doesn't end its line (`a, /* c */ b`) leads the node.
 pub(crate) fn starts_with_trailing_comment(n: &SyntaxNode) -> bool {
-    n.first_token().is_some_and(|t| {
-        t.kind() == SyntaxKind::COMMENT
-            && t.prev_token().is_some()
-            && ends_line(&t)
-            && newlines_before(&t.into()) == 0
-    })
+    n.first_token().is_some_and(|t| is_trailing(&t))
+}
+
+/// A comment that ends the line some earlier token is on.
+fn is_trailing(t: &SyntaxToken) -> bool {
+    t.kind() == SyntaxKind::COMMENT && t.prev_token().is_some() && ends_line(t) && newlines_before(&t.clone().into()) == 0
 }
