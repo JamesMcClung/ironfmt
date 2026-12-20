@@ -15,10 +15,7 @@ fn parse_error_is_reported_with_position() {
 #[test]
 fn crlf_with_comments_and_multiline_strings() {
     let src = "// c\r\nfn f() {\r\n    let s = \"a\r\nb\"; /* x\r\n */\r\n}\r\n";
-    assert_eq!(
-        ironfmt::format(src).unwrap(),
-        "// c\nfn f() {\n    let s = \"a\nb\"; /* x\n */\n}\n"
-    );
+    assert_eq!(ironfmt::format(src).unwrap(), "// c\nfn f() {\n    let s = \"a\nb\"; /* x\n */\n}\n");
 }
 
 #[test]

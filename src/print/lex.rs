@@ -17,10 +17,7 @@ pub(crate) fn would_merge(prev: &SyntaxElement, next: &SyntaxElement) -> bool {
 /// Multi-character punctuation tokens. The lexer emits punctuation one
 /// character at a time and the parser joins adjacent ones, so these merges
 /// are invisible to `LexedStr`.
-const COMPOUND: &[&str] = &[
-    "::", "->", "=>", "==", "!=", "<=", ">=", "<<", ">>", "+=", "-=", "*=", "/=", "%=", "^=", "&=", "|=", "<<=",
-    ">>=", "&&", "||", "..", "...", "..=", "//", "/*", "*/",
-];
+const COMPOUND: &[&str] = &["::", "->", "=>", "==", "!=", "<=", ">=", "<<", ">>", "+=", "-=", "*=", "/=", "%=", "^=", "&=", "|=", "<<=", ">>=", "&&", "||", "..", "...", "..=", "//", "/*", "*/"];
 
 /// Whether `a` and `b` written together still read as exactly `a`, `b`.
 pub(crate) fn lexes_apart(a: &str, b: &str) -> bool {

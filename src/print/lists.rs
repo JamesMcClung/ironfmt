@@ -17,10 +17,20 @@ use ra_ap_syntax::{NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode};
 use super::{node, trivia};
 use crate::printer::Printer;
 
-const OPENERS: &[SyntaxKind] =
-    &[SyntaxKind::L_PAREN, SyntaxKind::L_BRACK, SyntaxKind::L_CURLY, SyntaxKind::L_ANGLE, SyntaxKind::PIPE];
-const CLOSERS: &[SyntaxKind] =
-    &[SyntaxKind::R_PAREN, SyntaxKind::R_BRACK, SyntaxKind::R_CURLY, SyntaxKind::R_ANGLE, SyntaxKind::PIPE];
+const OPENERS: &[SyntaxKind] = &[
+    SyntaxKind::L_PAREN,
+    SyntaxKind::L_BRACK,
+    SyntaxKind::L_CURLY,
+    SyntaxKind::L_ANGLE,
+    SyntaxKind::PIPE,
+];
+const CLOSERS: &[SyntaxKind] = &[
+    SyntaxKind::R_PAREN,
+    SyntaxKind::R_BRACK,
+    SyntaxKind::R_CURLY,
+    SyntaxKind::R_ANGLE,
+    SyntaxKind::PIPE,
+];
 
 /// Lists whose required 1-element comma (`(a,)`) is not a layout signal.
 const TUPLES: &[SyntaxKind] = &[SyntaxKind::TUPLE_EXPR, SyntaxKind::TUPLE_PAT, SyntaxKind::TUPLE_TYPE];

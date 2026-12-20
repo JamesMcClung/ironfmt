@@ -22,10 +22,7 @@ fn invariants_treat_crlf_input_as_lf() {
 
 #[test]
 fn comments_ignore_reindentation() {
-    assert_eq!(
-        support::comments("/* a\n    b */ fn f() {}"),
-        support::comments("/* a\nb */\nfn f() {}")
-    );
+    assert_eq!(support::comments("/* a\n    b */ fn f() {}"), support::comments("/* a\nb */\nfn f() {}"));
 }
 
 #[test]
@@ -88,8 +85,5 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
 
 #[test]
 fn crlf_becomes_lf() {
-    assert_eq!(
-        ironfmt::format("fn a() {}\r\n\r\n\r\nfn b() {}\r\n").unwrap(),
-        "fn a() {}\n\nfn b() {}\n"
-    );
+    assert_eq!(ironfmt::format("fn a() {}\r\n\r\n\r\nfn b() {}\r\n").unwrap(), "fn a() {}\n\nfn b() {}\n");
 }
