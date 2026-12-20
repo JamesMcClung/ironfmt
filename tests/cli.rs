@@ -80,3 +80,22 @@ fn unreadable_subdirectory_does_not_stop_the_walk() {
     assert!(stderr.contains("bad.rs:1:6:"), "{stderr}");
     assert!(stderr.contains(&format!("{}", d.join("b").display())), "{stderr}");
 }
+
+#[cfg(unix)]
+#[test]
+fn rewrite_keeps_permissions_and_symlinks() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let real = dir.path().join("real.rs");
+    let link = dir.path().join("link.rs");
+    fs::write(&real, "fn f(){}").unwrap();
+    fs::set_permissions(&real, fs::Permissions::from_mode(0o751)).unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let out = iron(&[&link]);
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+    assert_eq!(fs::read_to_string(&real).unwrap(), "fn f() {}\n");
+    assert_eq!(fs::metadata(&real).unwrap().permissions().mode() & 0o777, 0o751);
+    // No temporary file is left behind.
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+}

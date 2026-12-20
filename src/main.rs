@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::io::Write;
 use std::{fs, io};
 
 fn main() -> ExitCode {
@@ -72,7 +73,7 @@ fn format_file(path: &Path) -> bool {
     match iron::format(&src) {
         Ok(out) => {
             if out != src
-                && let Err(e) = fs::write(path, out)
+                && let Err(e) = write_atomic(path, &out)
             {
                 eprintln!("{}: {e}", path.display());
                 return false;
@@ -86,4 +87,32 @@ fn format_file(path: &Path) -> bool {
             false
         }
     }
+}
+
+/// Replace a file's contents without ever leaving it truncated or half
+/// written: write a temporary file beside it, then rename it over. A
+/// symlink is followed (the link stays, its target changes); permissions
+/// are kept.
+fn write_atomic(path: &Path, contents: &str) -> io::Result<()> {
+    let target = fs::canonicalize(path)?;
+    let dir = target.parent().expect("a canonical file path has a parent");
+    let name = target.file_name().expect("a canonical file path has a name").to_string_lossy();
+    let permissions = fs::metadata(&target)?.permissions();
+    let mut attempt = 0;
+    let (tmp, mut file) = loop {
+        let tmp = dir.join(format!(".{name}.iron-{attempt}.tmp"));
+        match fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
+            Ok(file) => break (tmp, file),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && attempt < 100 => attempt += 1,
+            Err(e) => return Err(e),
+        }
+    };
+    let result = file
+        .write_all(contents.as_bytes())
+        .and_then(|()| fs::set_permissions(&tmp, permissions))
+        .and_then(|()| fs::rename(&tmp, &target));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
 }
