@@ -8,10 +8,7 @@ use crate::printer::Printer;
 /// `{ stmts }`: empty → `{}`, otherwise one statement per line, at most one
 /// blank line between statements, none after `{` or before `}`.
 pub(crate) fn stmt_list(p: &mut Printer, n: &SyntaxNode) {
-    let has_content = n.children_with_tokens().any(|el| {
-        !matches!(el.kind(), SyntaxKind::WHITESPACE | SyntaxKind::L_CURLY | SyntaxKind::R_CURLY)
-    });
-    if !has_content {
+    if contents(n).next().is_none() {
         p.token("{}");
         return;
     }
@@ -96,11 +93,6 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxElement> {
     let block = n.parent().filter(|b| b.kind() == SyntaxKind::BLOCK_EXPR)?;
     let owner = block.parent()?;
     match owner.kind() {
-        SyntaxKind::CLOSURE_EXPR | SyntaxKind::MATCH_ARM | SyntaxKind::LET_ELSE => {
-            if verbatim::spans_lines(n) {
-                return None;
-            }
-        }
         SyntaxKind::IF_EXPR => {
             let top = owner
                 .ancestors()
@@ -119,8 +111,8 @@ fn one_line_body(n: &SyntaxNode) -> Option<SyntaxElement> {
         | SyntaxKind::FOR_EXPR
         | SyntaxKind::STMT_LIST
         | SyntaxKind::EXPR_STMT => return None,
-        // Any other block is an operand (`let a = unsafe { *p };`,
-        // `Foo<{ N + 1 }>`, `f(async { x })`): the one-line rule applies.
+        // Any other block (a closure or match arm body, let-else, an operand:
+        // `let a = unsafe { *p };`, `Foo<{ N + 1 }>`): the one-line rule applies.
         _ => {
             if verbatim::spans_lines(n) {
                 return None;
@@ -140,9 +132,7 @@ fn if_chain_blocks(top: &SyntaxNode) -> impl Iterator<Item = SyntaxNode> {
 /// The single expression of a statement list, if that's all it holds and
 /// Iron prints it on one line, or its only element, a block comment.
 fn sole_element(stmts: &SyntaxNode) -> Option<SyntaxElement> {
-    let mut inner = stmts.children_with_tokens().filter(|el| {
-        !matches!(el.kind(), SyntaxKind::WHITESPACE | SyntaxKind::L_CURLY | SyntaxKind::R_CURLY)
-    });
+    let mut inner = contents(stmts);
     let only = inner.next()?;
     if inner.next().is_some() {
         return None;
@@ -157,12 +147,19 @@ fn sole_element(stmts: &SyntaxNode) -> Option<SyntaxElement> {
     }
 }
 
+/// Everything between the braces but whitespace.
+fn contents(stmts: &SyntaxNode) -> impl Iterator<Item = SyntaxElement> {
+    stmts
+        .children_with_tokens()
+        .filter(|el| !matches!(el.kind(), SyntaxKind::WHITESPACE | SyntaxKind::L_CURLY | SyntaxKind::R_CURLY))
+}
+
 /// Whether Iron itself keeps `n` on one line (a trailing comma, statement
 /// block or attribute inside would break it, and the block must explode
 /// too, or the next run would see the break and explode it then).
 fn prints_on_one_line(n: &SyntaxNode) -> bool {
     let key = (super::tree_id(), n.text_range(), n.kind());
-    if let Some(&known) = ONE_LINE_CACHE.with_borrow(|c| c.get(&key).copied()).as_ref() {
+    if let Some(known) = ONE_LINE_CACHE.with_borrow(|c| c.get(&key).copied()) {
         return known;
     }
     let mut scratch = Printer::new();
