@@ -125,3 +125,20 @@ fn rewrite_keeps_permissions_and_symlinks() {
     // No temporary file is left behind.
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
 }
+
+#[test]
+fn check_lists_files_that_would_change_and_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let ugly = dir.path().join("ugly.rs");
+    let tidy = dir.path().join("tidy.rs");
+    fs::write(&ugly, "fn f(){}").unwrap();
+    fs::write(&tidy, "fn f() {}\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_iron")).arg("--check").arg(dir.path()).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), format!("{}\n", ugly.display()));
+    assert_eq!(fs::read_to_string(&ugly).unwrap(), "fn f(){}");
+
+    let out = Command::new(env!("CARGO_BIN_EXE_iron")).arg("--check").arg(&tidy).output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty());
+}

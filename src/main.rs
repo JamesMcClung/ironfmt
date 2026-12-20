@@ -4,11 +4,13 @@ use std::process::ExitCode;
 use std::{fs, io};
 
 const USAGE: &str = "\
-usage: iron <files or directories>...
+usage: iron [--check] <files or directories>...
 
 Formats .rs files in place. Directories are searched recursively, skipping
 `target` and hidden directories.
 
+  --check        write nothing; list the files that would change, and exit
+                 with status 1 if there are any
   -h, --help     print this message
   -V, --version  print the version
   --             treat every later argument as a path
@@ -17,10 +19,12 @@ Formats .rs files in place. Directories are searched recursively, skipping
 fn main() -> ExitCode {
     let mut args = Vec::new();
     let mut paths_only = false;
+    let mut check = false;
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             _ if paths_only => args.push(PathBuf::from(arg)),
             Some("--") => paths_only = true,
+            Some("--check") => check = true,
             Some("-h" | "--help") => {
                 print!("{USAGE}");
                 return ExitCode::SUCCESS;
@@ -50,7 +54,7 @@ fn main() -> ExitCode {
         }
     }
     for file in &files {
-        ok &= format_file(file);
+        ok &= format_file(file, check);
     }
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
@@ -88,8 +92,10 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> bool {
     ok
 }
 
-/// Format one file in place. Returns false (after reporting) on any error.
-fn format_file(path: &Path) -> bool {
+/// Format one file in place, or with `check`, print its path if formatting
+/// would change it. Returns false (after reporting) on any error, or on a
+/// change found by `check`.
+fn format_file(path: &Path, check: bool) -> bool {
     let src = match fs::read(path).map(String::from_utf8) {
         Ok(Ok(s)) => s,
         Ok(Err(_)) => {
@@ -102,15 +108,18 @@ fn format_file(path: &Path) -> bool {
         }
     };
     match iron::format(&src) {
-        Ok(out) => {
-            if out != src
-                && let Err(e) = write_atomic(path, &out)
-            {
-                eprintln!("{}: {e}", path.display());
-                return false;
-            }
-            true
+        Ok(out) if out == src => true,
+        Ok(_) if check => {
+            println!("{}", path.display());
+            false
         }
+        Ok(out) => match write_atomic(path, &out) {
+            Ok(()) => true,
+            Err(e) => {
+                eprintln!("{}: {e}", path.display());
+                false
+            }
+        },
         Err(err) => {
             for (line, col, msg) in &err.errors {
                 eprintln!("{}:{line}:{col}: {msg}", path.display());
