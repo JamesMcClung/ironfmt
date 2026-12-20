@@ -12,6 +12,32 @@ fn no_args_exits_2() {
 }
 
 #[test]
+fn unknown_option_exits_2() {
+    let out = iron(&[Path::new("--frobnicate")]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--frobnicate"));
+}
+
+#[test]
+fn help_and_version_exit_0() {
+    for flag in ["--help", "-h", "--version", "-V"] {
+        let out = iron(&[Path::new(flag)]);
+        assert_eq!(out.status.code(), Some(0), "{flag}");
+        assert!(!out.stdout.is_empty(), "{flag}");
+    }
+}
+
+#[test]
+fn double_dash_ends_options() {
+    let dir = tempfile::tempdir().unwrap();
+    let f = dir.path().join("-x.rs");
+    fs::write(&f, "fn f(){}").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_iron")).current_dir(dir.path()).args(["--", "-x.rs"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(fs::read_to_string(&f).unwrap(), "fn f() {}\n");
+}
+
+#[test]
 fn formats_files_recursively_and_skips_target() {
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();

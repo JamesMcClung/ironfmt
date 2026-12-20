@@ -1,12 +1,43 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::io::Write;
 use std::{fs, io};
 
+const USAGE: &str = "\
+usage: iron <files or directories>...
+
+Formats .rs files in place. Directories are searched recursively, skipping
+`target` and hidden directories.
+
+  -h, --help     print this message
+  -V, --version  print the version
+  --             treat every later argument as a path
+";
+
 fn main() -> ExitCode {
-    let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let mut args = Vec::new();
+    let mut paths_only = false;
+    for arg in std::env::args_os().skip(1) {
+        match arg.to_str() {
+            _ if paths_only => args.push(PathBuf::from(arg)),
+            Some("--") => paths_only = true,
+            Some("-h" | "--help") => {
+                print!("{USAGE}");
+                return ExitCode::SUCCESS;
+            }
+            Some("-V" | "--version") => {
+                println!("iron {}", env!("CARGO_PKG_VERSION"));
+                return ExitCode::SUCCESS;
+            }
+            Some(flag) if flag.starts_with('-') => {
+                eprint!("iron: unknown option {flag}\n\n{USAGE}");
+                return ExitCode::from(2);
+            }
+            _ => args.push(PathBuf::from(arg)),
+        }
+    }
     if args.is_empty() {
-        eprintln!("usage: iron <files or directories>...");
+        eprint!("{USAGE}");
         return ExitCode::from(2);
     }
     let mut files = Vec::new();
