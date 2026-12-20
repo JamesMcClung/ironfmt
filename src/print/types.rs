@@ -4,7 +4,7 @@
 
 use ra_ap_syntax::{NodeOrToken, SyntaxElement, SyntaxKind, SyntaxNode};
 
-use super::{lex, node, ops, trivia};
+use super::{lex, lists, node, ops, trivia};
 use crate::printer::Printer;
 
 pub(crate) const KINDS: &[SyntaxKind] = &[
@@ -87,10 +87,10 @@ pub(crate) fn glued(p: &mut Printer, n: &SyntaxNode) {
             }
             _ => {}
         }
-        if let Some(prev) = &prev {
-            if space_between(n.kind(), prev, &el) {
-                p.space();
-            }
+        if let Some(prev) = &prev
+            && space_between(n.kind(), prev, &el)
+        {
+            p.space();
         }
         match &el {
             NodeOrToken::Node(child) => node(p, child),
@@ -119,9 +119,7 @@ fn space_between(parent: SyntaxKind, prev: &SyntaxElement, next: &SyntaxElement)
 /// `A + B`: like an operator chain, exploded iff the author broke a line
 /// between bounds.
 pub(crate) fn bounds(p: &mut Printer, n: &SyntaxNode) {
-    let explode = n
-        .children_with_tokens()
-        .any(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
+    let explode = n.children_with_tokens().any(|el| trivia::is_break(&el));
     ops::print_group(p, n.children_with_tokens().collect(), explode, true);
 }
 
@@ -129,15 +127,13 @@ pub(crate) fn bounds(p: &mut Printer, n: &SyntaxNode) {
 /// has a trailing comma, a comment, or a line break right after `where`.
 pub(crate) fn where_explodes(n: &SyntaxNode) -> bool {
     let elements: Vec<SyntaxElement> = n.children_with_tokens().collect();
-    let trailing_comma =
-        elements.iter().filter(|el| !el.kind().is_trivia()).last().is_some_and(|el| el.kind() == SyntaxKind::COMMA);
     let comment = elements.iter().any(|el| el.kind() == SyntaxKind::COMMENT);
     let break_after_where = elements
         .iter()
         .skip_while(|el| el.kind() != SyntaxKind::WHERE_KW)
         .nth(1)
-        .is_some_and(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
-    trailing_comma || comment || break_after_where
+        .is_some_and(trivia::is_break);
+    lists::ends_with_comma(&elements) || comment || break_after_where
 }
 
 pub(crate) fn where_clause(p: &mut Printer, n: &SyntaxNode) {

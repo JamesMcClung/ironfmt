@@ -15,7 +15,7 @@ mod trivia;
 mod types;
 mod verbatim;
 
-use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxElement, SyntaxKind, SyntaxNode};
+use ra_ap_syntax::{AstNode, NodeOrToken, SourceFile, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken};
 
 use crate::printer::Printer;
 
@@ -23,6 +23,7 @@ pub(crate) fn print_file(file: &SourceFile) -> String {
     blocks::reset_cache();
     lists::reset_cache();
     macros::reset_cache();
+    verbatim::reset_cache();
     if attrs::skipped(file.syntax()) {
         return file.syntax().text().to_string();
     }
@@ -49,7 +50,18 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::FOR_EXPR
         | SyntaxKind::BREAK_EXPR
         | SyntaxKind::CONTINUE_EXPR
-        | SyntaxKind::RETURN_EXPR => spaced(p, n, &[]),
+        | SyntaxKind::RETURN_EXPR
+        | SyntaxKind::MACRO_EXPR
+        | SyntaxKind::CAST_EXPR
+        | SyntaxKind::LET_ELSE
+        | SyntaxKind::CONST_ARG
+        | SyntaxKind::IDENT_PAT
+        | SyntaxKind::BOX_PAT
+        | SyntaxKind::RECORD_EXPR
+        | SyntaxKind::RECORD_PAT
+        | SyntaxKind::KEY_VALUE_META
+        | SyntaxKind::CFG_ATOM => spaced(p, n, &[]),
+        SyntaxKind::RECORD_EXPR_FIELD | SyntaxKind::RECORD_PAT_FIELD => spaced(p, n, &[SyntaxKind::COLON]),
         SyntaxKind::ARG_LIST
         | SyntaxKind::PARAM_LIST
         | SyntaxKind::TUPLE_EXPR
@@ -61,11 +73,20 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         | SyntaxKind::RECORD_PAT_FIELD_LIST
         | SyntaxKind::GENERIC_PARAM_LIST
         | SyntaxKind::GENERIC_ARG_LIST
+        | SyntaxKind::PARENTHESIZED_ARG_LIST
         | SyntaxKind::TUPLE_TYPE
         | SyntaxKind::RECORD_FIELD_LIST
         | SyntaxKind::TUPLE_FIELD_LIST
         | SyntaxKind::VARIANT_LIST
-        | SyntaxKind::USE_TREE_LIST => lists::comma_list(p, n),
+        | SyntaxKind::USE_TREE_LIST
+        | SyntaxKind::CFG_META
+        | SyntaxKind::CFG_ATTR_META
+        | SyntaxKind::CFG_COMPOSITE => lists::comma_list(p, n),
+        SyntaxKind::STMT_LIST
+        | SyntaxKind::ITEM_LIST
+        | SyntaxKind::ASSOC_ITEM_LIST
+        | SyntaxKind::EXTERN_ITEM_LIST
+        | SyntaxKind::MATCH_ARM_LIST => blocks::stmt_list(p, n),
         SyntaxKind::STRUCT
         | SyntaxKind::ENUM
         | SyntaxKind::UNION
@@ -84,32 +105,16 @@ pub(crate) fn node(p: &mut Printer, n: &SyntaxNode) {
         SyntaxKind::MACRO_CALL => macros::call(p, n),
         SyntaxKind::ATTR | SyntaxKind::PATH_META | SyntaxKind::UNSAFE_META => attrs::attr(p, n),
         SyntaxKind::TOKEN_TREE_META => attrs::token_tree_meta(p, n),
-        SyntaxKind::KEY_VALUE_META | SyntaxKind::CFG_ATOM => spaced(p, n, &[]),
-        SyntaxKind::CFG_META | SyntaxKind::CFG_ATTR_META | SyntaxKind::CFG_COMPOSITE => lists::comma_list(p, n),
-        SyntaxKind::MACRO_EXPR
-        | SyntaxKind::CAST_EXPR
-        | SyntaxKind::LET_ELSE
-        | SyntaxKind::CONST_ARG
-        | SyntaxKind::IDENT_PAT
-        | SyntaxKind::BOX_PAT => spaced(p, n, &[]),
-        SyntaxKind::RECORD_EXPR_FIELD | SyntaxKind::RECORD_PAT_FIELD => spaced(p, n, &[SyntaxKind::COLON]),
         SyntaxKind::PAREN_EXPR => exprs::paren(p, n),
-        kind if types::KINDS.contains(&kind) => types::glued(p, n),
         SyntaxKind::TYPE_BOUND_LIST => types::bounds(p, n),
         SyntaxKind::WHERE_CLAUSE => types::where_clause(p, n),
-        SyntaxKind::PARENTHESIZED_ARG_LIST => lists::comma_list(p, n),
-        SyntaxKind::ITEM_LIST | SyntaxKind::ASSOC_ITEM_LIST | SyntaxKind::EXTERN_ITEM_LIST => {
-            blocks::stmt_list(p, n)
-        }
-        SyntaxKind::RECORD_EXPR | SyntaxKind::RECORD_PAT => spaced(p, n, &[]),
-        kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         SyntaxKind::BIN_EXPR => ops::binary(p, n),
-        SyntaxKind::MATCH_ARM_LIST => blocks::stmt_list(p, n),
-        SyntaxKind::MATCH_ARM => matches::arm(p, n),
         SyntaxKind::OR_PAT => ops::or_pat(p, n),
-        SyntaxKind::STMT_LIST => blocks::stmt_list(p, n),
+        SyntaxKind::MATCH_ARM => matches::arm(p, n),
         SyntaxKind::LET_STMT => blocks::let_stmt(p, n),
         SyntaxKind::EXPR_STMT => blocks::expr_stmt(p, n),
+        kind if types::KINDS.contains(&kind) => types::glued(p, n),
+        kind if chains::CHAIN_KINDS.contains(&kind) => chains::chain(p, n),
         _ => verbatim::node(p, n),
     }
 }
@@ -134,7 +139,7 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
     for el in n.children_with_tokens() {
         let kind = el.kind();
         match &el {
-            NodeOrToken::Token(t) if kind == SyntaxKind::WHITESPACE => continue,
+            NodeOrToken::Token(_) if kind == SyntaxKind::WHITESPACE => continue,
             NodeOrToken::Token(t) if kind == SyntaxKind::COMMENT => {
                 let breaks = trivia::ends_line(t) || trivia::newlines_before(&el) > 0;
                 if continuation.is_none() && breaks && prev.is_some_and(|k| !is_attr(k)) && continues(&el) {
@@ -191,7 +196,7 @@ fn spaced(p: &mut Printer, n: &SyntaxNode, tight: &[SyntaxKind]) {
     }
 }
 
-fn is_attr(kind: SyntaxKind) -> bool {
+pub(crate) fn is_attr(kind: SyntaxKind) -> bool {
     matches!(kind, SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT)
 }
 
@@ -205,12 +210,24 @@ fn continues(comment: &SyntaxElement) -> bool {
 /// kinds whose own line the author's break already gives (`;`, `where`,
 /// let-else) stay at the node's indent.
 fn continues_at(el: &SyntaxElement) -> bool {
-    let first = match el {
-        NodeOrToken::Node(n) => n.first_token().map(|t| t.kind()),
-        NodeOrToken::Token(t) => Some(t.kind()),
-    };
     !KEEP_BREAK_BEFORE.contains(&el.kind())
-        && !matches!(first, Some(SyntaxKind::L_CURLY | SyntaxKind::ELSE_KW))
+        && !first_token(el).is_some_and(|t| matches!(t.kind(), SyntaxKind::L_CURLY | SyntaxKind::ELSE_KW))
+}
+
+/// The first token of a node, or the token itself.
+pub(crate) fn first_token(el: &SyntaxElement) -> Option<SyntaxToken> {
+    match el {
+        NodeOrToken::Node(n) => n.first_token(),
+        NodeOrToken::Token(t) => Some(t.clone()),
+    }
+}
+
+/// The last token of a node, or the token itself.
+pub(crate) fn last_token(el: &SyntaxElement) -> Option<SyntaxToken> {
+    match el {
+        NodeOrToken::Node(n) => n.last_token(),
+        NodeOrToken::Token(t) => Some(t.clone()),
+    }
 }
 
 fn attrs_inline(n: &SyntaxNode) -> bool {

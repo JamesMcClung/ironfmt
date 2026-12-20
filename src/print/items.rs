@@ -1,6 +1,6 @@
 //! Items and the file as a whole.
 
-use ra_ap_syntax::{SyntaxKind, SyntaxNode};
+use ra_ap_syntax::{NodeOrToken, SyntaxKind, SyntaxNode};
 
 use super::{node, spaced, trivia};
 use crate::printer::Printer;
@@ -8,13 +8,13 @@ use crate::printer::Printer;
 pub(crate) fn source_file(p: &mut Printer, file: &SyntaxNode) {
     for el in file.children_with_tokens() {
         match &el {
-            ra_ap_syntax::NodeOrToken::Node(n) => {
+            NodeOrToken::Node(n) => {
                 if !trivia::starts_with_trailing_comment(n) {
                     trivia::separator(p, &el);
                 }
                 node(p, n);
             }
-            ra_ap_syntax::NodeOrToken::Token(t) => match t.kind() {
+            NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
                 SyntaxKind::COMMENT => trivia::comment(p, t),
                 SyntaxKind::SHEBANG => {

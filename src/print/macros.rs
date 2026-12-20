@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use ra_ap_syntax::{AstNode, Edition, NodeOrToken, SourceFile, SyntaxKind, SyntaxNode, TextRange, TextSize};
 
-use super::{node, tree_id, trivia, verbatim, with_tree};
+use super::{is_attr, node, tree_id, trivia, verbatim, with_tree};
 use crate::printer::Printer;
 
 const STANDARD: &[&str] = &[
@@ -35,7 +35,7 @@ const STANDARD: &[&str] = &[
 ];
 
 pub(crate) fn call(p: &mut Printer, n: &SyntaxNode) {
-    let Some((id, args)) = parsed(n) else {
+    let Some((id, args)) = cached(n, parse_args) else {
         return verbatim::node(p, n);
     };
     for el in n.children_with_tokens() {
@@ -48,7 +48,7 @@ pub(crate) fn call(p: &mut Printer, n: &SyntaxNode) {
                 node(p, child);
                 // An item-level macro's attributes and doc comments get
                 // their own lines, as on any item.
-                if matches!(child.kind(), SyntaxKind::ATTR | SyntaxKind::DOC_COMMENT) {
+                if is_attr(child.kind()) {
                     p.newline();
                 }
             }
@@ -98,15 +98,14 @@ thread_local! {
     /// Reparsed contents per (enclosing tree, node range), with the id of
     /// their tree. Rendering a subtree twice (one-line checks) must reuse
     /// the same tree, so the per-file caches keyed by tree id and range hit.
-    static PARSED: RefCell<HashMap<(u32, TextRange), Option<(u32, SyntaxNode)>>> = Default::default();
+    static PARSED: RefCell<HashMap<(u32, TextRange), Option<Reparsed>>> = Default::default();
 }
 
-fn parsed(n: &SyntaxNode) -> Option<(u32, SyntaxNode)> {
-    cached(n, parse_args)
-}
+/// A separately parsed node and the id of its tree.
+type Reparsed = (u32, SyntaxNode);
 
 /// `parse(n)`, once per node per file, with a fresh tree id for the result.
-pub(crate) fn cached(n: &SyntaxNode, parse: impl FnOnce(&SyntaxNode) -> Option<SyntaxNode>) -> Option<(u32, SyntaxNode)> {
+pub(crate) fn cached(n: &SyntaxNode, parse: impl FnOnce(&SyntaxNode) -> Option<SyntaxNode>) -> Option<Reparsed> {
     let key = (tree_id(), n.text_range());
     if let Some(known) = PARSED.with_borrow(|c| c.get(&key).cloned()) {
         return known;

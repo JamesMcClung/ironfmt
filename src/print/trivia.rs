@@ -6,14 +6,15 @@ use crate::printer::Printer;
 
 /// Number of line breaks in the whitespace immediately before `el`.
 pub(crate) fn newlines_before(el: &SyntaxElement) -> usize {
-    let first = match el {
-        SyntaxElement::Node(n) => n.first_token(),
-        SyntaxElement::Token(t) => Some(t.clone()),
-    };
-    match first.and_then(|t| t.prev_token()) {
+    match super::first_token(el).and_then(|t| t.prev_token()) {
         Some(ws) if ws.kind() == SyntaxKind::WHITESPACE => ws.text().matches('\n').count(),
         _ => 0,
     }
+}
+
+/// Whether `el` is whitespace holding a line break.
+pub(crate) fn is_break(el: &SyntaxElement) -> bool {
+    el.as_token().is_some_and(|t| t.kind() == SyntaxKind::WHITESPACE && t.text().contains('\n'))
 }
 
 /// Emit a comment where the author put it: on its own line if it started

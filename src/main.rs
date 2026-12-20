@@ -1,11 +1,52 @@
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::{fs, io};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
+use std::{fs, io, thread};
+
+const USAGE: &str = "\
+usage: iron [--check] <files or directories>...
+       iron [--check] -
+
+Formats .rs files in place. Directories are searched recursively, skipping
+`target` and hidden directories. `-` formats stdin to stdout.
+
+  --check        write nothing; list the files that would change, and exit
+                 with status 1 if there are any
+  -h, --help     print this message
+  -V, --version  print the version
+  --             treat every later argument as a path
+";
 
 fn main() -> ExitCode {
-    let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let mut args = Vec::new();
+    let mut paths_only = false;
+    let mut check = false;
+    for arg in std::env::args_os().skip(1) {
+        match arg.to_str() {
+            _ if paths_only => args.push(PathBuf::from(arg)),
+            Some("--") => paths_only = true,
+            Some("--check") => check = true,
+            Some("-h" | "--help") => {
+                print!("{USAGE}");
+                return ExitCode::SUCCESS;
+            }
+            Some("-V" | "--version") => {
+                println!("iron {}", env!("CARGO_PKG_VERSION"));
+                return ExitCode::SUCCESS;
+            }
+            Some(flag) if flag.starts_with('-') && flag != "-" => {
+                eprint!("iron: unknown option {flag}\n\n{USAGE}");
+                return ExitCode::from(2);
+            }
+            _ => args.push(PathBuf::from(arg)),
+        }
+    }
     if args.is_empty() {
-        eprintln!("usage: iron <files or directories>...");
+        eprint!("{USAGE}");
         return ExitCode::from(2);
     }
     let mut files = Vec::new();
@@ -17,9 +58,11 @@ fn main() -> ExitCode {
             files.push(arg.clone());
         }
     }
-    for file in &files {
-        ok &= format_file(file);
-    }
+    format_all(&files, check, |report| {
+        let written = io::stdout().write_all(report.stdout.as_bytes()).is_ok();
+        ok &= report.ok && written;
+        eprint!("{}", report.stderr);
+    });
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
@@ -56,34 +99,118 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> bool {
     ok
 }
 
-/// Format one file in place. Returns false (after reporting) on any error.
-fn format_file(path: &Path) -> bool {
-    let src = match fs::read(path).map(String::from_utf8) {
+/// What formatting one file printed, and whether it succeeded.
+#[derive(Default)]
+struct Report {
+    ok: bool,
+    stdout: String,
+    stderr: String,
+}
+
+/// Format files on all cores, passing their reports to `each` in file order
+/// as they become ready.
+fn format_all(files: &[PathBuf], check: bool, mut each: impl FnMut(Report)) {
+    let next = AtomicUsize::new(0);
+    let (tx, rx) = mpsc::channel();
+    let workers = thread::available_parallelism().map_or(1, |n| n.get()).min(files.len());
+    thread::scope(|s| {
+        for _ in 0..workers {
+            let (tx, next) = (tx.clone(), &next);
+            // Deeply nested code recurses deeply: match the main thread's stack.
+            thread::Builder::new()
+                .stack_size(8 << 20)
+                .spawn_scoped(s, move || {
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(file) = files.get(i) else { break };
+                        let _ = tx.send((i, format_file(file, check)));
+                    }
+                })
+                .expect("spawn a formatting thread");
+        }
+        drop(tx);
+        let mut pending = HashMap::new();
+        let mut want = 0;
+        for (i, report) in rx {
+            pending.insert(i, report);
+            while let Some(report) = pending.remove(&want) {
+                each(report);
+                want += 1;
+            }
+        }
+    });
+}
+
+/// Format one file in place (`-`: stdin to stdout), or with `check`, list
+/// it if formatting would change it. Fails on any error, or on a change
+/// found by `check`.
+fn format_file(path: &Path, check: bool) -> Report {
+    let mut r = Report::default();
+    let stdin = path == Path::new("-");
+    let name = if stdin { "<stdin>".into() } else { path.display().to_string() };
+    let bytes = if stdin { io::read_to_string(io::stdin()).map(String::into_bytes) } else { fs::read(path) };
+    let src = match bytes.map(String::from_utf8) {
         Ok(Ok(s)) => s,
         Ok(Err(_)) => {
-            eprintln!("{}: not valid UTF-8", path.display());
-            return false;
+            let _ = writeln!(r.stderr, "{name}: not valid UTF-8");
+            return r;
         }
         Err(e) => {
-            eprintln!("{}: {e}", path.display());
-            return false;
+            let _ = writeln!(r.stderr, "{name}: {e}");
+            return r;
         }
     };
-    match iron::format(&src) {
-        Ok(out) => {
-            if out != src
-                && let Err(e) = fs::write(path, out)
-            {
-                eprintln!("{}: {e}", path.display());
-                return false;
-            }
-            true
-        }
+    let out = match iron::format(&src) {
+        Ok(out) => out,
         Err(err) => {
             for (line, col, msg) in &err.errors {
-                eprintln!("{}:{line}:{col}: {msg}", path.display());
+                let _ = writeln!(r.stderr, "{name}:{line}:{col}: {msg}");
             }
-            false
+            return r;
         }
+    };
+    if check {
+        if out != src {
+            let _ = writeln!(r.stdout, "{name}");
+        }
+        r.ok = out == src;
+    } else if stdin {
+        r.stdout = out;
+        r.ok = true;
+    } else if out != src
+        && let Err(e) = write_atomic(path, &out)
+    {
+        let _ = writeln!(r.stderr, "{name}: {e}");
+    } else {
+        r.ok = true;
     }
+    r
+}
+
+/// Replace a file's contents without ever leaving it truncated or half
+/// written: write a temporary file beside it, then rename it over. A
+/// symlink is followed (the link stays, its target changes); permissions
+/// are kept.
+fn write_atomic(path: &Path, contents: &str) -> io::Result<()> {
+    let target = fs::canonicalize(path)?;
+    let dir = target.parent().expect("a canonical file path has a parent");
+    let name = target.file_name().expect("a canonical file path has a name").to_string_lossy();
+    let permissions = fs::metadata(&target)?.permissions();
+    let mut attempt = 0;
+    let (tmp, mut file) = loop {
+        let tmp = dir.join(format!(".{name}.iron-{attempt}.tmp"));
+        match fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
+            Ok(file) => break (tmp, file),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && attempt < 100 => attempt += 1,
+            Err(e) => return Err(e),
+        }
+    };
+    let result = file
+        .write_all(contents.as_bytes())
+        .and_then(|()| fs::set_permissions(&tmp, permissions))
+        .and_then(|()| fs::rename(&tmp, &target));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
 }

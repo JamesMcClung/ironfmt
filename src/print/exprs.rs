@@ -25,7 +25,7 @@ pub(crate) fn paren(p: &mut Printer, n: &SyntaxNode) {
                     // A break before the contents, possibly after a comment.
                     let broken = std::iter::successors(t.next_sibling_or_token(), |el| el.next_sibling_or_token())
                         .take_while(|el| el.kind().is_trivia())
-                        .any(|el| el.kind() == SyntaxKind::WHITESPACE && el.to_string().contains('\n'));
+                        .any(|el| trivia::is_break(&el));
                     if broken {
                         open = Some(p.open(p.line_indent()));
                     }

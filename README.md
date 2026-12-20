@@ -8,12 +8,16 @@ I got tired of `rustfmt`'s disrespect for magic commas and the general insistenc
 - **No config necessary.** Iron does not yet even support a config file.
 
 ## Usage
-Iron edits files in-place and traverses directories recursively, editing all `.rs` files it finds.
+Iron edits files in-place and traverses directories recursively, editing all `.rs` files it finds (skipping `target` and hidden directories).
 ```sh
 # Iron a list of files
 iron file1.rs file2.rs
 # Recursively iron every .rs file in a directory
-iron src/   
+iron src/
+# In CI: change nothing, list files that need ironing, exit 1 if there are any
+iron --check .
+# For editors: read stdin, write the ironed code to stdout
+iron - < file.rs
 ```
 
 ## AI Statement

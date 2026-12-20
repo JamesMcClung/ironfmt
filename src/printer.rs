@@ -4,6 +4,8 @@ pub(crate) struct Printer {
     out: String,
     /// Number of line breaks written so far.
     lines: usize,
+    /// Byte offset in `out` where the current line starts.
+    line_start: usize,
     /// Indentation in spaces for new lines.
     indent: usize,
     pending: Ws,
@@ -27,7 +29,7 @@ pub(crate) enum Ws {
 
 impl Printer {
     pub fn new() -> Self {
-        Printer { out: String::new(), lines: 0, indent: 0, pending: Ws::None }
+        Printer { out: String::new(), lines: 0, line_start: 0, indent: 0, pending: Ws::None }
     }
 
     /// Write a single-line token.
@@ -40,6 +42,9 @@ impl Printer {
     pub fn raw(&mut self, text: &str) {
         self.flush();
         self.lines += text.matches('\n').count();
+        if let Some(i) = text.rfind('\n') {
+            self.line_start = self.out.len() + i + 1;
+        }
         self.out.push_str(text);
     }
 
@@ -47,7 +52,7 @@ impl Printer {
     /// `?`) after its indentation, e.g. `)`, `})` or `})?` — rustfmt's
     /// "extendable last line".
     pub fn line_is_only_closers(&self) -> bool {
-        let line = self.out.rsplit('\n').next().unwrap_or("").trim();
+        let line = self.current_line().trim();
         !line.is_empty() && line.chars().all(|c| matches!(c, ')' | ']' | '}' | '?'))
     }
 
@@ -98,8 +103,12 @@ impl Printer {
         if self.pending >= Ws::Newline || self.out.is_empty() {
             return self.indent_width();
         }
-        let line = self.out.rsplit('\n').next().unwrap_or("");
+        let line = self.current_line();
         line.len() - line.trim_start_matches(' ').len()
+    }
+
+    fn current_line(&self) -> &str {
+        &self.out[self.line_start..]
     }
 
     pub fn finish(mut self) -> String {
@@ -128,6 +137,7 @@ impl Printer {
                     self.out.push('\n');
                     self.lines += 1;
                 }
+                self.line_start = self.out.len();
                 let width = self.indent_width();
                 self.out.extend(std::iter::repeat_n(' ', width));
             }
