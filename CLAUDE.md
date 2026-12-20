@@ -53,7 +53,8 @@ README.md for the tenets.
 - Empty block → `{}`; empty statements (`;`) are kept, one per line.
 - **Iron changes no code**: output tokens are identical to input (the
   invariant is exact). Commas are printed as written — a comment inside a
-  list explodes it without adding a trailing comma.
+  list explodes it without adding a trailing comma (an inline `/* … */`
+  with no line break on either side doesn't).
 - Comma lists find their delimiters by kind (`lists::OPENERS`/`CLOSERS`);
   1-tuples' required comma isn't a signal; record lists with `..base`/`..`
   explode iff the author broke a line between items; one-line record lists are
@@ -91,6 +92,14 @@ README.md for the tenets.
 - The parser attaches a trailing `a, // c` / `x; // c` comment to the *next*
   field, variant or item; `trivia::starts_with_trailing_comment` keeps it on
   its line (lists, blocks, item bodies, the file).
+- Comments (`trivia::comment`): a block comment hugs what Iron prints tight
+  (`(/* c */ a`, `a /* c */,`, `!/* c */ x`, `a::/* c */ b`); one not ending
+  its line leads the next item/statement (`a, /* c */ b` → `b`'s line). A
+  comment that breaks a node mid-way indents the rest one level
+  (`return // c` / `    x;`; `spaced` and chains), except bodies, `else`
+  and kept-break kinds. `#[a] // c` stays on the attribute's line
+  (`trivia::trailing_comment_after`; the parser may attach `// c` to the
+  next node). `{ /* c */ }` follows the one-line body rule.
 - A blank line after a comment is kept only when the comment leads an item
   or field (`trivia::is_leading`), never before `}` or inside chains.
 - Types/paths/bounds/where (`print/types.rs`): tight around `::`, `<>`,
