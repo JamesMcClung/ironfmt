@@ -3,8 +3,8 @@ fn f() {
         let y = x;
         y
     });
-    a.map(|x| { /* c */
-        x
+    a.map(|x| {
+        /* c */ x
     });
     a.map(|x| {
         x

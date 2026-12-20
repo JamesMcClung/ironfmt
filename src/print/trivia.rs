@@ -85,9 +85,13 @@ fn is_leading(tok: &SyntaxToken) -> bool {
 }
 
 /// Whether a node's first token is a comment on the previous line's end
-/// (`a, // c` or `x; // c`, attached by the parser to the next node).
+/// (`a, // c` or `x; // c`, attached by the parser to the next node). A
+/// block comment that doesn't end its line (`a, /* c */ b`) leads the node.
 pub(crate) fn starts_with_trailing_comment(n: &SyntaxNode) -> bool {
     n.first_token().is_some_and(|t| {
-        t.kind() == SyntaxKind::COMMENT && t.prev_token().is_some() && newlines_before(&t.into()) == 0
+        t.kind() == SyntaxKind::COMMENT
+            && t.prev_token().is_some()
+            && ends_line(&t)
+            && newlines_before(&t.into()) == 0
     })
 }

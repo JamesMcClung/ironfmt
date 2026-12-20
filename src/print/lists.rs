@@ -110,11 +110,15 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
     // One-line lists put the space before the next item, not after the comma,
     // so a 1-tuple prints `(a,)`.
     let mut after_comma = false;
-    for el in inner {
+    // A `/* c */` right before an item, on the same line, starts the item's line.
+    let mut comment_leads_item = false;
+    for (i, el) in inner.iter().enumerate() {
         match el {
             NodeOrToken::Node(item) => {
                 if after_dot2 {
                     after_dot2 = false;
+                } else if comment_leads_item {
+                    comment_leads_item = false;
                 } else if explode && trivia::starts_with_trailing_comment(item) {
                     // The parser attaches `a, // c` to the next item; the
                     // comment stays on the line it trails.
@@ -130,7 +134,14 @@ pub(crate) fn comma_list(p: &mut Printer, n: &SyntaxNode) {
             }
             NodeOrToken::Token(t) => match t.kind() {
                 SyntaxKind::WHITESPACE => {}
-                SyntaxKind::COMMENT => trivia::comment(p, t),
+                SyntaxKind::COMMENT => {
+                    let next = inner[i + 1..].iter().find(|el| !el.kind().is_trivia());
+                    if explode && !after_dot2 && !trivia::ends_line(t) && next.is_some_and(|el| el.as_node().is_some()) {
+                        p.newline();
+                        comment_leads_item = true;
+                    }
+                    trivia::comment(p, t);
+                }
                 // Commas are printed exactly as written: Iron never adds one.
                 SyntaxKind::COMMA => {
                     p.token(",");
